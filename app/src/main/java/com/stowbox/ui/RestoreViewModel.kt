@@ -10,6 +10,7 @@ import com.stowbox.core.BackupManifest
 import com.stowbox.core.Prune
 import com.stowbox.data.BackupCatalog
 import com.stowbox.data.Catalog
+import com.stowbox.data.CatalogPackage
 import com.stowbox.data.SafFolder
 import com.stowbox.data.Settings
 import com.stowbox.install.QueueState
@@ -105,9 +106,8 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
         saved[KEY_CHOSEN] = ArrayList(if (key in chosen.value) rest else rest + key)
     }
 
-    fun chooseAllInstallable() {
-        val c = _catalog.value ?: return
-        saved[KEY_CHOSEN] = ArrayList(c.packages.mapNotNull { p -> p.versions.firstOrNull { it.check.worthInstalling }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
+    fun chooseAllInstallable(packages: List<CatalogPackage>) {
+        saved[KEY_CHOSEN] = ArrayList(packages.mapNotNull { p -> p.versions.firstOrNull { it.check.worthInstalling }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
     }
 
     fun setQuery(q: String) {

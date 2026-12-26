@@ -128,7 +128,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
                 Button(enabled = chosen.isNotEmpty() && !running && canInstall, onClick = vm::install) {
                     Text(if (chosen.isEmpty()) "Install" else "Install ${chosen.size}, ${formatSize(chosenSize)}")
                 }
-                TextButton(enabled = catalog != null, onClick = vm::chooseAllInstallable) { Text("Choose all missing or older") }
+                TextButton(enabled = catalog != null, onClick = { vm.chooseAllInstallable(shown) }) { Text("Choose all missing or older") }
                 if (chosen.isNotEmpty()) TextButton(onClick = vm::clearChoice) { Text("Clear") }
                 TextButton(onClick = vm::reload) { Text("Reload") }
                 if (catalog?.packages?.any { it.versions.size > 1 } == true) {
