@@ -1,0 +1,33 @@
+# Status
+
+One app, **Stowbox** (`com.stowbox`). It backs up and restores installed APKs (M1–M4) and downloads APKs from Google Play with your own account (M5–M7).
+
+Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and checked · `[~]` done, **verify on a device** · `⚠` skipped or partial, with the reason.
+
+**Blocked (2026-12-26):** no build has run. Host PID 352424 holds `~/.gradle/caches/journal-1/journal-1.lock`, so every Gradle call in the container times out. Fix on the host: `kill 352424`, or `./gradlew --stop` in the project that owns it.
+
+| # | Milestone | File | State |
+|---|---|---|---|
+| 0 | Project setup: Gradle, `:core` module, build script, crash screen, check script | [m0-setup.md](m0-setup.md) | code written |
+| 1 | App list and backup of one app | [m1-list-and-backup-one.md](m1-list-and-backup-one.md) | code written |
+| 2 | Back up all, changed only, manifest and hashes | [m2-backup-all.md](m2-backup-all.md) | code written |
+| 3 | Restore with split installs and compatibility marks | [m3-restore.md](m3-restore.md) | code written |
+| 4 | Scheduled backup | [m4-schedule.md](m4-schedule.md) | code written |
+| 5 | Play: sign in and app details | [m5-play-signin-details.md](m5-play-signin-details.md) | code written |
+| 6 | Play: download with splits, hashes and resume | [m6-play-download.md](m6-play-download.md) | code written |
+| 7 | Play: search, install, update check | [m7-play-search-install-updates.md](m7-play-search-install-updates.md) | code written |
+
+Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
+
+- Manifest format: [../docs/MANIFEST.md](../docs/MANIFEST.md)
+- gplayapi notes: [play-notes.md](play-notes.md)
+
+## Decisions (2026-12-26)
+
+- Dependencies approved:
+  - kotlinx-coroutines, kotlinx-serialization-json, JUnit 4;
+  - gplayapi 4.0.1, OkHttp 5.3.2;
+  - AndroidX: WorkManager, DataStore, activity-compose, lifecycle, core-ktx.
+- App id `com.stowbox`, name "Stowbox".
+- Play sign-in: email + AAS token pasted in.
+- One app, not two.
