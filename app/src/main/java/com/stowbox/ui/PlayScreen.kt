@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.stowbox.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -253,6 +255,10 @@ private fun DetailsCard(d: Details, native: Boolean, downloading: Boolean, vm: P
                 d.downloaded?.let { m ->
                     OutlinedButton(enabled = native, onClick = { vm.install(listOf(m)) }) { Text("Install") }
                 }
+                val context = LocalContext.current
+                TextButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${app.packageName}")))
+                }) { Text("Open in Play Store") }
             }
             if (d.downloaded != null) Text("In the backup folder; Restore lists it too.", style = MaterialTheme.typography.bodySmall)
         }
