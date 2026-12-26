@@ -15,15 +15,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
 
 private enum class Tab(val title: String, val glyph: String) {
+    Play("Play", "▶"),
     Backup("Backup", "⇩"),
     Restore("Restore", "⇧"),
-    Play("Play", "▶"),
     Settings("Settings", "⚙"),
 }
 
 @Composable
 fun MainScreen(pickFolder: Boolean = false) {
-    var tab by rememberSaveable { mutableStateOf(if (pickFolder) Tab.Settings else Tab.Backup) }
+    var tab by rememberSaveable { mutableStateOf(if (pickFolder) Tab.Settings else Tab.Play) }
     Scaffold(
         bottomBar = {
             NavigationBar {
