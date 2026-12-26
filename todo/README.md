@@ -45,7 +45,7 @@ Device testing waits until the end, as you asked. What only a phone can show is 
 
 - Dependencies approved:
   - kotlinx-coroutines, kotlinx-serialization-json, JUnit 4;
-  - gplayapi 4.0.1, OkHttp 5.3.2;
+  - gplayapi 4.0.1, OkHttp 5.5.1 (updated from 5.3.2 on 2026-12-26, with WorkManager 2.12.0 and kotlinx-serialization 1.13.0);
   - AndroidX: WorkManager, DataStore, activity-compose, lifecycle, core-ktx.
 - App id `com.stowbox`, name "Stowbox".
 - Play sign-in: email + AAS token pasted in.

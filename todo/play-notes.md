@@ -16,7 +16,7 @@
 | Dependency | Why |
 |---|---|
 | `com.auroraoss:gplayapi:4.0.1` | the Play protocol (you named it) |
-| `com.squareup.okhttp3:okhttp:5.3.2` | already pulled in by gplayapi. Declared directly because downloads with `Range` use it |
+| `com.squareup.okhttp3:okhttp:5.5.1` | gplayapi pulls in 5.3.2; the direct declaration takes it to 5.5.1. Declared directly because downloads with `Range` use it |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` / `-core` | suspend API, cancellation |
 | `org.jetbrains.kotlinx:kotlinx-serialization-json` + plugin | to store the `@Serializable` session (encrypted) |
 | `junit:junit:4.13.2` | tests |
