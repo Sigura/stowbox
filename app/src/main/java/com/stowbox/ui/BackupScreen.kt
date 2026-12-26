@@ -3,7 +3,10 @@ package com.stowbox.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -86,12 +89,13 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
     fun isBackedUp(app: InstalledApp) = BackupNames.manifest(app.packageName, app.versionCode) in backedUp
     val notBackedUp = remember(apps, backedUp) { apps.orEmpty().count { !isBackedUp(it) } }
     val selectedSize = remember(apps, selected) { apps.orEmpty().filter { it.packageName in selected }.sumOf { it.size } }
-    val shown = remember(apps, query, notBackedUpOnly, backedUp) {
+    var largestFirst by rememberSaveable { mutableStateOf(false) }
+    val shown = remember(apps, query, notBackedUpOnly, backedUp, largestFirst) {
         val q = query.trim()
         apps.orEmpty().filter {
             (q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)) &&
                 (!notBackedUpOnly || !isBackedUp(it))
-        }
+        }.let { list -> if (largestFirst) list.sortedByDescending { it.size } else list }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -121,11 +125,14 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
                 placeholder = { Text("Search by name or package") },
                 modifier = Modifier.fillMaxWidth(),
             )
-            FilterChip(
-                selected = notBackedUpOnly,
-                onClick = { vm.setNotBackedUpOnly(!notBackedUpOnly) },
-                label = { Text("Not backed up ($notBackedUp)") },
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = notBackedUpOnly,
+                    onClick = { vm.setNotBackedUpOnly(!notBackedUpOnly) },
+                    label = { Text("Not backed up ($notBackedUp)") },
+                )
+                FilterChip(selected = largestFirst, onClick = { largestFirst = !largestFirst }, label = { Text("Largest first") })
+            }
         }
         val list = apps
         if (list == null) {
@@ -257,6 +264,11 @@ private fun AppRow(
                 DropdownMenuItem(text = { Text("Back up") }, enabled = canBackUp, onClick = {
                     menu = false
                     onBackUp()
+                })
+                val context = LocalContext.current
+                DropdownMenuItem(text = { Text("App info") }, onClick = {
+                    menu = false
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
                 })
             }
         }
