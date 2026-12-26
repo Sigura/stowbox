@@ -146,6 +146,8 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
             }
             _loading.value = false
             reload()
+            // reload() clears the error when it starts, so the message waits for it.
+            loadJob?.join()
             if (failed > 0) _error.value = "$failed old backups couldn't be deleted"
         }
     }
