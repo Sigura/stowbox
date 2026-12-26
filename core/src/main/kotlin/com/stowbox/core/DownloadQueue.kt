@@ -77,3 +77,10 @@ object UpdateCheck {
 
     fun <T> batches(items: List<T>, size: Int = 50): List<List<T>> = items.chunked(size)
 }
+
+object PlayQuery {
+    private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+
+    /** Whether the Play field's text is a package name to open rather than words to search for. */
+    fun isPackageName(text: String): Boolean = packageName.matches(text.trim())
+}

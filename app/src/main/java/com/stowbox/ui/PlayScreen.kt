@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.gplayapi.model.App
 import com.stowbox.core.Outcome
+import com.stowbox.core.PlayQuery
 import com.stowbox.play.DownloadState
 import com.stowbox.play.PlayRepository
 import com.stowbox.play.Profile
@@ -132,8 +133,8 @@ private fun SignedIn(vm: PlayViewModel, email: String, profiles: List<Profile>, 
     val results by vm.results.collectAsState()
     val updates by vm.updates.collectAsState()
     val download by vm.download.collectAsState()
-    var pkg by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
+    val isPackage = PlayQuery.isPackageName(query)
     val native = profileId == PlayRepository.NATIVE
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,12 +148,10 @@ private fun SignedIn(vm: PlayViewModel, email: String, profiles: List<Profile>, 
         }
         item(key = "open") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(pkg, { pkg = it }, singleLine = true, label = { Text("Package name") }, modifier = Modifier.weight(1f))
-                TextButton(enabled = pkg.isNotBlank(), onClick = { vm.open(pkg) }) { Text("Open") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search by name") }, modifier = Modifier.weight(1f))
-                TextButton(enabled = query.isNotBlank(), onClick = { vm.search(query) }) { Text("Search") }
+                OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("App name or package name") }, modifier = Modifier.weight(1f))
+                TextButton(enabled = query.isNotBlank(), onClick = { if (isPackage) vm.open(query) else vm.search(query) }) {
+                    Text(if (isPackage) "Open" else "Search")
+                }
             }
             TextButton(onClick = vm::checkUpdates) { Text("Check installed apps for updates") }
         }
