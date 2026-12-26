@@ -2,7 +2,6 @@
 package com.stowbox.ui
 
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.gplayapi.model.App
 import com.stowbox.core.Outcome
@@ -259,7 +259,7 @@ private fun DetailsCard(d: Details, native: Boolean, downloading: Boolean, vm: P
                     TextButton(onClick = { vm.share(m) { context.startActivity(it) } }) { Text("Share") }
                 }
                 TextButton(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${app.packageName}")))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=${app.packageName}".toUri()))
                 }) { Text("Open in Play Store") }
             }
             d.downloaded?.let { m ->

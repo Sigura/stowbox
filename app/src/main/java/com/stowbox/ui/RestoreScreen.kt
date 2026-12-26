@@ -2,7 +2,6 @@
 package com.stowbox.ui
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stowbox.core.BackupManifest
@@ -116,7 +116,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
                         Text("Android needs your permission for Stowbox to install apps.")
                         TextButton(onClick = {
                             context.startActivity(
-                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
+                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
                             )
                         }) { Text("Allow installing apps") }
                     }
