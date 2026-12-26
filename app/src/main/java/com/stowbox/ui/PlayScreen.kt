@@ -2,6 +2,7 @@
 package com.stowbox.ui
 
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -270,18 +271,28 @@ private fun DetailsCard(d: Details, native: Boolean, downloading: Boolean, vm: P
                     }
                 }
             }
+            if (Build.VERSION.SDK_INT >= 28 && d.installedVersionCode != null) {
+                Text("⚠ Downloads send the installed app's certificate hash to Play.", style = MaterialTheme.typography.bodySmall)
+            }
+            val check by vm.versionCheck.collectAsState()
             var otherCode by rememberSaveable(app.packageName) { mutableStateOf("") }
             val code = otherCode.toLongOrNull()?.takeIf { it > 0 && it != app.versionCode }
+            val checked = check?.takeIf { it.versionCode == code }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     otherCode, { otherCode = it.filter(Char::isDigit) }, singleLine = true, label = { Text("Other version code") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
                 )
-                TextButton(enabled = d.canDownload && !downloading && code != null, onClick = {
+                TextButton(enabled = d.canDownload && code != null, onClick = { code?.let { vm.checkVersion(app, it) } }) { Text("Check") }
+                TextButton(enabled = d.canDownload && !downloading && checked?.ok == true, onClick = {
                     code?.let { vm.download(listOf(app.copy(versionCode = it, versionName = ""))) }
                 }) { Text("Download") }
             }
-            Text("Play serves an older version only while it still has it.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                checked?.text ?: "Check asks Play whether it still serves that version.",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (checked?.ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

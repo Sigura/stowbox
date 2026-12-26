@@ -18,6 +18,7 @@ import com.stowbox.data.Settings
 import com.stowbox.install.RestoreQueue
 import com.stowbox.play.DownloadJobs
 import com.stowbox.play.DownloadState
+import com.stowbox.play.PlayError
 import com.stowbox.play.PlayRepository
 import com.stowbox.play.Profile
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,9 @@ data class Details(
     val canDownload: Boolean get() = app.isFree || owned == true
 }
 
+/** Whether Play serves [versionCode]: the file count and size, or Play's refusal. */
+data class VersionCheck(val versionCode: Long, val ok: Boolean, val text: String)
+
 data class UpdateRow(val update: UpdateCheck.Update, val app: App)
 
 class PlayViewModel(app: Application) : AndroidViewModel(app) {
@@ -60,6 +64,8 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     val details: StateFlow<Details?> = _details.asStateFlow()
     private val _results = MutableStateFlow<List<App>>(emptyList())
     val results: StateFlow<List<App>> = _results.asStateFlow()
+    private val _versionCheck = MutableStateFlow<VersionCheck?>(null)
+    val versionCheck: StateFlow<VersionCheck?> = _versionCheck.asStateFlow()
     private val _updates = MutableStateFlow<List<UpdateRow>?>(null)
     val updates: StateFlow<List<UpdateRow>?> = _updates.asStateFlow()
 
@@ -131,10 +137,22 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun open(packageName: String) = launchTask("Reading $packageName") {
+        _versionCheck.value = null
         val app = PlayRepository.details(packageName.trim())
         val installed = InstalledApps.versionCode(ctx, app.packageName)
         _details.value = Details(app, null, installed, downloadedManifest(app))
         if (!app.isFree) _details.value = _details.value?.copy(owned = PlayRepository.owns(app.packageName))
+    }
+
+    fun checkVersion(app: App, versionCode: Long) = launchTask("Asking Play for version $versionCode") {
+        _versionCheck.value = null
+        _versionCheck.value = try {
+            val files = PlayRepository.files(app.copy(versionCode = versionCode), InstalledApps.playCertificateHash(ctx, app.packageName))
+            VersionCheck(versionCode, true, "Play serves it: ${files.size} files, ${formatSize(files.sumOf { it.size })}")
+        } catch (e: PlayError) {
+            // Shown next to the field instead of the error dialog: a refusal is the expected answer for most old versions.
+            VersionCheck(versionCode, false, "Play doesn't serve it: ${e.message}")
+        }
     }
 
     fun closeDetails() {
