@@ -1,6 +1,6 @@
 # Status
 
-One app, **Stowbox** (`com.stowbox`). It backs up and restores installed APKs (M1–M4) and downloads APKs from Google Play with your own account (M5–M7).
+One app, **Stowbox** (`com.stowbox`). Its main job is downloading APKs from Google Play with your own account (M5–M7). It also backs up and restores installed APKs (M1–M4).
 
 Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and checked · `[~]` done, **verify on a device** · `⚠` skipped or partial, with the reason.
 
@@ -29,9 +29,10 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 - [~] Restore: "Choose all missing or older" picks only from the apps the search shows.
 - [~] Backup: "Largest first" sort chip; "App info" in the row menu opens Android's page for the app.
 - [~] Play: "Open in Play Store" on the details card.
+- [~] The app opens on the Play tab, and Play is the first tab.
 - [~] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
 
-Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; an update of a key-rotated app installs.
+Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; the app opens on Play; an update of a key-rotated app installs.
 
 Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
 
