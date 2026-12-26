@@ -39,3 +39,16 @@ object ChangedOnly {
         return Decision.Skip("version $versionCode is already backed up")
     }
 }
+
+/** Clean-up of a backup folder: each package keeps its newest versions. */
+object Prune {
+    /** The versions to delete so that each package keeps its [keep] highest versionCodes. */
+    fun oldVersions(manifests: List<BackupManifest>, keep: Int): List<BackupManifest> {
+        require(keep >= 1)
+        return manifests.groupBy { it.packageName }.values.flatMap { versions -> versions.sortedByDescending { it.versionCode }.drop(keep) }
+    }
+
+    /** What to delete for [manifest], manifest first, so a half-deleted version never counts as a backup. */
+    fun fileNames(manifest: BackupManifest): List<String> =
+        listOf(BackupNames.manifest(manifest.packageName, manifest.versionCode)) + manifest.files.map { it.name }
+}

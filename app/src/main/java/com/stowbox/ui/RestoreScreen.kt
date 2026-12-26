@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.stowbox.core.BackupManifest
 import com.stowbox.core.Compatibility
 import com.stowbox.core.Mark
 import com.stowbox.data.CatalogEntry
@@ -70,6 +74,8 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.useFolder(uri) }
     val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    var cleanUp by rememberSaveable { mutableStateOf(false) }
+    if (cleanUp) CleanUpDialog(vm::oldVersions, onDelete = { keep -> cleanUp = false; vm.prune(keep) }, onDismiss = { cleanUp = false })
 
     // Opens the system confirmation for the app whose turn it is, once.
     val q = queue
@@ -111,6 +117,9 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
                 TextButton(enabled = catalog != null, onClick = vm::chooseAllInstallable) { Text("Choose all missing or older") }
                 if (chosen.isNotEmpty()) TextButton(onClick = vm::clearChoice) { Text("Clear") }
                 TextButton(onClick = vm::reload) { Text("Reload") }
+                if (catalog?.packages?.any { it.versions.size > 1 } == true) {
+                    TextButton(enabled = !running, onClick = { cleanUp = true }) { Text("Clean up…") }
+                }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -221,4 +230,27 @@ private fun QueueCard(q: QueueState, onCancel: () -> Unit, onSkip: () -> Unit, o
             if (q.running) OutlinedButton(onClick = onCancel) { Text("Stop") } else TextButton(onClick = onDismiss) { Text("Dismiss") }
         }
     }
+}
+
+@Composable
+private fun CleanUpDialog(oldVersions: (Int) -> List<BackupManifest>, onDelete: (Int) -> Unit, onDismiss: () -> Unit) {
+    var keep by rememberSaveable { mutableIntStateOf(2) }
+    val old = remember(keep) { oldVersions(keep) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Clean up old versions") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Keep the newest versions of each app:")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 3).forEach { n -> FilterChip(selected = keep == n, onClick = { keep = n }, label = { Text("$n") }) }
+                }
+                Text(
+                    if (old.isEmpty()) "Nothing to delete." else "Deletes ${old.size} older backups, ${formatSize(old.sumOf { it.totalSize })}. Their APKs and manifests go; this can't be undone.",
+                )
+            }
+        },
+        confirmButton = { TextButton(enabled = old.isNotEmpty(), onClick = { onDelete(keep) }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

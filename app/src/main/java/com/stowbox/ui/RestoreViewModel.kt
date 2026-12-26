@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.stowbox.core.BackupManifest
+import com.stowbox.core.Prune
 import com.stowbox.data.BackupCatalog
 import com.stowbox.data.Catalog
 import com.stowbox.data.SafFolder
@@ -118,6 +120,33 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
         viewModelScope.launch {
             val uri = folderUri() ?: return@launch
             if (RestoreQueue.start(getApplication(), SafFolder(getApplication(), uri), c.files, manifests)) clearChoice()
+        }
+    }
+
+    /** The backups a clean-up keeping [keep] versions per app would delete. */
+    fun oldVersions(keep: Int): List<BackupManifest> =
+        _catalog.value?.let { c -> Prune.oldVersions(c.packages.flatMap { p -> p.versions.map { it.manifest } }, keep) }.orEmpty()
+
+    fun prune(keep: Int) {
+        val c = _catalog.value ?: return
+        val old = oldVersions(keep)
+        if (old.isEmpty() || RestoreQueue.isRunning) return
+        viewModelScope.launch {
+            val uri = folderUri() ?: return@launch
+            _loading.value = true
+            val failed = withContext(Dispatchers.IO) {
+                val folder = SafFolder(getApplication(), uri)
+                old.count { m ->
+                    val names = Prune.fileNames(m)
+                    // A manifest that won't go keeps its APKs, so it still describes a complete backup.
+                    val manifestGone = c.files[names.first()]?.let { folder.delete(it.uri) } ?: true
+                    if (manifestGone) names.drop(1).forEach { name -> c.files[name]?.let { folder.delete(it.uri) } }
+                    !manifestGone
+                }
+            }
+            _loading.value = false
+            reload()
+            if (failed > 0) _error.value = "$failed old backups couldn't be deleted"
         }
     }
 
