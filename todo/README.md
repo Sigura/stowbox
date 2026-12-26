@@ -4,28 +4,28 @@ One app, **Stowbox** (`com.stowbox`). It backs up and restores installed APKs (M
 
 Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and checked · `[~]` done, **verify on a device** · `⚠` skipped or partial, with the reason.
 
-**Blocked (2026-12-26):** no build has run. Host PID 352424 holds `~/.gradle/caches/journal-1/journal-1.lock`, so every Gradle call in the container times out. Fix on the host: `kill 352424`, or `./gradlew --stop` in the project that owns it.
+**Build (2026-12-26):** `scripts/check.sh` passes (`:core` tests, `:app` compile, `:app` unit tests). Not run on a device yet.
 
 | # | Milestone | File | State |
 |---|---|---|---|
-| 0 | Project setup: Gradle, `:core` module, build script, crash screen, check script | [m0-setup.md](m0-setup.md) | code written |
-| 1 | App list and backup of one app | [m1-list-and-backup-one.md](m1-list-and-backup-one.md) | code written |
-| 2 | Back up all, changed only, manifest and hashes | [m2-backup-all.md](m2-backup-all.md) | code written |
-| 3 | Restore with split installs and compatibility marks | [m3-restore.md](m3-restore.md) | code written |
-| 4 | Scheduled backup | [m4-schedule.md](m4-schedule.md) | code written |
-| 5 | Play: sign in and app details | [m5-play-signin-details.md](m5-play-signin-details.md) | code written |
-| 6 | Play: download with splits, hashes and resume | [m6-play-download.md](m6-play-download.md) | code written |
-| 7 | Play: search, install, update check | [m7-play-search-install-updates.md](m7-play-search-install-updates.md) | code written |
+| 0 | Project setup: Gradle, `:core` module, build script, crash screen, check script | [m0-setup.md](m0-setup.md) | checked; APK build pending |
+| 1 | App list and backup of one app | [m1-list-and-backup-one.md](m1-list-and-backup-one.md) | checked; verify on a device |
+| 2 | Back up all, changed only, manifest and hashes | [m2-backup-all.md](m2-backup-all.md) | checked; verify on a device |
+| 3 | Restore with split installs and compatibility marks | [m3-restore.md](m3-restore.md) | checked; verify on a device |
+| 4 | Scheduled backup | [m4-schedule.md](m4-schedule.md) | checked; verify on a device |
+| 5 | Play: sign in and app details | [m5-play-signin-details.md](m5-play-signin-details.md) | checked; verify on a device |
+| 6 | Play: download with splits, hashes and resume | [m6-play-download.md](m6-play-download.md) | checked; verify on a device |
+| 7 | Play: search, install, update check | [m7-play-search-install-updates.md](m7-play-search-install-updates.md) | checked; verify on a device |
 
 ## Quick wins (branch `claude/quick-wins`, 2026-12-26)
 
-- [w] Restore: "Choose all missing or older" skips apps whose same or a newer version is installed (`Check.worthInstalling`, tested in `:core`).
-- [w] Restore: "Clean up…" keeps the newest 1, 2 or 3 versions of each app and deletes the rest, manifest first (`Prune`, tested in `:core`).
-- [w] Backup: "Not backed up" filter chip, the count on "Back up changed only", the size of the selection.
-- [w] Play: one field for app name or package name (`PlayQuery.isPackageName`, tested in `:core`); Back closes the details card; the keyboard key opens or searches; Paste button for the token.
-- [w] Schedule: daily, weekly or monthly (see M4).
-- [w] Play: update downloads send the installed app's certificate hash, so a key-rotated app's update installs (see M7).
-- [w] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
+- [~] Restore: "Choose all missing or older" skips apps whose same or a newer version is installed (`Check.worthInstalling`, tested in `:core`).
+- [~] Restore: "Clean up…" keeps the newest 1, 2 or 3 versions of each app and deletes the rest, manifest first (`Prune`, tested in `:core`).
+- [~] Backup: "Not backed up" filter chip, the count on "Back up changed only", the size of the selection.
+- [~] Play: one field for app name or package name (`PlayQuery.isPackageName`, tested in `:core`); Back closes the details card; the keyboard key opens or searches; Paste button for the token.
+- [~] Schedule: daily, weekly or monthly (see M4).
+- [~] Play: update downloads send the installed app's certificate hash, so a key-rotated app's update installs (see M7).
+- [~] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
 
 Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; an update of a key-rotated app installs.
 
