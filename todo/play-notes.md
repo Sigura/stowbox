@@ -16,7 +16,7 @@
 | Dependency | Why |
 |---|---|
 | `com.auroraoss:gplayapi:4.0.1` | the Play protocol (you named it) |
-| `com.squareup.okhttp3:okhttp:5.3.2` | already pulled in by gplayapi. Declared directly because downloads with `Range` use it |
+| `com.squareup.okhttp3:okhttp:5.5.1` | gplayapi pulls in 5.3.2; the direct declaration takes it to 5.5.1. Declared directly because downloads with `Range` use it |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` / `-core` | suspend API, cancellation |
 | `org.jetbrains.kotlinx:kotlinx-serialization-json` + plugin | to store the `@Serializable` session (encrypted) |
 | `junit:junit:4.13.2` | tests |
@@ -26,6 +26,7 @@ Token storage: an AES-GCM key in the **Android Keystore** encrypts the serialise
 ## Decisions
 
 - Sign-in by pasting email + AAS token: approved 2026-12-26.
+- Google web login as Aurora Store does it (WebView on `EmbeddedSetup`, the `oauth_token` cookie exchanged for an AAS token at `android.clients.google.com/auth`, code adapted from Aurora's GoogleLoginScreen.kt and AC2DMTask.kt): approved 2026-12-26, with pasting kept as a backup. This reverses the earlier "no protocol of our own" choice for this one request. Logging in through the phone's own account (AccountManager) needs microG, so it is left out.
 - One app together with the backup part: decided 2026-12-26.
 
 Google can flag an account that uses an unofficial client. The rate limit lowers that risk but doesn't remove it.

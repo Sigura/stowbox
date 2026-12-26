@@ -6,8 +6,11 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.stowbox.core.BackupManifest
+import com.stowbox.core.Prune
 import com.stowbox.data.BackupCatalog
 import com.stowbox.data.Catalog
+import com.stowbox.data.CatalogPackage
 import com.stowbox.data.SafFolder
 import com.stowbox.data.Settings
 import com.stowbox.install.QueueState
@@ -38,6 +41,7 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
 
     /** "package:versionCode" of each chosen backup. */
     val chosen: StateFlow<List<String>> = saved.getStateFlow<List<String>>(KEY_CHOSEN, ArrayList())
+    val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
     private val otherFolder: Uri? get() = saved.get<String>(KEY_FOLDER)?.let(Uri::parse)
 
     val queue: StateFlow<QueueState?> = RestoreQueue.state
@@ -102,9 +106,12 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
         saved[KEY_CHOSEN] = ArrayList(if (key in chosen.value) rest else rest + key)
     }
 
-    fun chooseAllInstallable() {
-        val c = _catalog.value ?: return
-        saved[KEY_CHOSEN] = ArrayList(c.packages.mapNotNull { p -> p.versions.firstOrNull { it.check.installable }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
+    fun chooseAllInstallable(packages: List<CatalogPackage>) {
+        saved[KEY_CHOSEN] = ArrayList(packages.mapNotNull { p -> p.versions.firstOrNull { it.check.worthInstalling }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
+    }
+
+    fun setQuery(q: String) {
+        saved[KEY_QUERY] = q
     }
 
     fun clearChoice() {
@@ -121,6 +128,35 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
         }
     }
 
+    /** The backups a clean-up keeping [keep] versions per app would delete. */
+    fun oldVersions(keep: Int): List<BackupManifest> =
+        _catalog.value?.let { c -> Prune.oldVersions(c.packages.flatMap { p -> p.versions.map { it.manifest } }, keep) }.orEmpty()
+
+    fun prune(keep: Int) {
+        val c = _catalog.value ?: return
+        val old = oldVersions(keep)
+        if (old.isEmpty() || RestoreQueue.isRunning) return
+        viewModelScope.launch {
+            val uri = folderUri() ?: return@launch
+            _loading.value = true
+            val failed = withContext(Dispatchers.IO) {
+                val folder = SafFolder(getApplication(), uri)
+                old.count { m ->
+                    val names = Prune.fileNames(m)
+                    // A manifest that won't go keeps its APKs, so it still describes a complete backup.
+                    val manifestGone = c.files[names.first()]?.let { folder.delete(it.uri) } ?: true
+                    if (manifestGone) names.drop(1).forEach { name -> c.files[name]?.let { folder.delete(it.uri) } }
+                    !manifestGone
+                }
+            }
+            _loading.value = false
+            reload()
+            // reload() clears the error when it starts, so the message waits for it.
+            loadJob?.join()
+            if (failed > 0) _error.value = "$failed old backups couldn't be deleted"
+        }
+    }
+
     fun cancel() = RestoreQueue.cancel()
     fun skipCurrent() = RestoreQueue.skipCurrent()
     fun dismissQueue() = RestoreQueue.clear()
@@ -128,5 +164,6 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
     private companion object {
         const val KEY_CHOSEN = "chosen"
         const val KEY_FOLDER = "other_folder"
+        const val KEY_QUERY = "query"
     }
 }

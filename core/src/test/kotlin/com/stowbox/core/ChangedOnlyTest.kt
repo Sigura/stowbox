@@ -68,4 +68,20 @@ class ChangedOnlyTest {
         ChangedOnly.decide(pkg, 7, emptyMap()) { reads++; "" }
         assertEquals(0, reads)
     }
+
+    @Test
+    fun pruneKeepsTheNewestVersionsOfEachPackage() {
+        val versions = listOf(7L, 9L, 8L).map { manifest.copy(versionCode = it) } + manifest.copy(packageName = "org.other", versionCode = 1)
+        assertEquals(listOf(7L), Prune.oldVersions(versions, keep = 2).map { it.versionCode })
+        assertEquals(listOf(8L, 7L), Prune.oldVersions(versions, keep = 1).map { it.versionCode })
+        assertEquals(emptyList<BackupManifest>(), Prune.oldVersions(versions, keep = 3))
+    }
+
+    @Test
+    fun pruneDeletesTheManifestFirst() {
+        assertEquals(
+            listOf(BackupNames.manifest(pkg, 7), BackupNames.base(pkg, 7), BackupNames.split("split_config.en.apk", pkg, 7)),
+            Prune.fileNames(manifest),
+        )
+    }
 }

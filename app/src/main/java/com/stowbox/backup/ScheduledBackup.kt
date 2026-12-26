@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -35,16 +34,17 @@ object ScheduledBackup {
     private const val NAME = "weekly-backup"
     const val EXTRA_PICK_FOLDER = "pick_folder"
 
-    fun apply(context: Context, on: Boolean) {
+    /** [days] between runs; a changed interval replaces the planned run. */
+    fun apply(context: Context, on: Boolean, days: Int) {
         val wm = WorkManager.getInstance(context)
         if (!on) {
             wm.cancelUniqueWork(NAME)
             return
         }
-        val request = PeriodicWorkRequestBuilder<ScheduledBackupWorker>(7, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<ScheduledBackupWorker>(days.toLong(), TimeUnit.DAYS)
             .setConstraints(Constraints.Builder().setRequiresCharging(true).build())
             .build()
-        wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** When WorkManager plans the next run, or null if none is planned. */
@@ -97,7 +97,7 @@ class ScheduledBackupWorker(context: Context, params: WorkerParameters) : Corout
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(applicationContext).notify(Notifications.SCHEDULE_RESULT_ID, n)
+        Notifications.post(applicationContext, Notifications.SCHEDULE_RESULT_ID, n)
     }
 
     private fun foregroundInfo(text: String, percent: Int = 0): ForegroundInfo {

@@ -14,9 +14,11 @@ import com.stowbox.core.DownloadRequest
 import com.stowbox.core.JobProgress
 import com.stowbox.core.ManifestFile
 import com.stowbox.core.ManifestJson
+import com.stowbox.core.Outcome
 import com.stowbox.core.PartStore
 import com.stowbox.core.Transport
 import com.stowbox.core.TransportResponse
+import com.stowbox.data.InstalledApps
 import com.stowbox.data.SafEntry
 import com.stowbox.data.SafFolder
 import com.stowbox.data.Settings
@@ -117,6 +119,14 @@ private class SafPartStore(private val folder: SafFolder) : PartStore {
     }
 }
 
+/** "2 downloaded, 1 failed", "Cancelled", or the job's error. */
+fun DownloadState.summary(): String = error ?: listOfNotNull(
+    results.count { it.outcome is Outcome.Done }.takeIf { it > 0 }?.let { "$it downloaded" },
+    results.count { it.outcome is Outcome.Skipped }.takeIf { it > 0 }?.let { "$it skipped" },
+    results.count { it.outcome is Outcome.Failed }.takeIf { it > 0 }?.let { "$it failed" },
+    results.count { it.outcome == Outcome.Cancelled }.takeIf { it > 0 }?.let { "$it cancelled" },
+).joinToString(", ").ifEmpty { "Cancelled" }
+
 /** The one download job of the process, run like [com.stowbox.backup.BackupJobs]. */
 object DownloadJobs {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -124,6 +134,7 @@ object DownloadJobs {
     val state: StateFlow<DownloadState?> = _state.asStateFlow()
     private var job: Job? = null
     private var nextId = 1L
+    private var requested: List<App> = emptyList()
 
     val isRunning: Boolean get() = _state.value?.running == true
 
@@ -132,6 +143,7 @@ object DownloadJobs {
         if (isRunning || apps.isEmpty()) return false
         val app = context.applicationContext
         val id = nextId++
+        requested = apps
         _state.value = DownloadState(id, true, null, emptyList(), emptyList())
         DownloadService.start(app)
         job = scope.launch { run(app, id, apps) }
@@ -140,6 +152,13 @@ object DownloadJobs {
 
     fun cancel() {
         job?.cancel()
+    }
+
+    /** Apps of the finished job that didn't download: failed, cancelled, or not reached. */
+    fun unfinished(): List<App> {
+        val s = _state.value?.takeIf { !it.running } ?: return emptyList()
+        val done = s.results.filter { it.outcome is Outcome.Done || it.outcome is Outcome.Skipped }.mapTo(HashSet()) { it.packageName }
+        return requested.filter { it.packageName !in done }
     }
 
     fun clear() {
@@ -160,7 +179,7 @@ object DownloadJobs {
                 OkTransport, store,
                 resolve = { req ->
                     val app = byPkg.getValue(req.packageName)
-                    DownloadPlan.plan(app.packageName, app.versionCode, PlayRepository.files(app))
+                    DownloadPlan.plan(app.packageName, app.versionCode, PlayRepository.files(app, InstalledApps.playCertificateHash(context, app.packageName)))
                 },
                 finish = { req, files ->
                     val app = byPkg.getValue(req.packageName)

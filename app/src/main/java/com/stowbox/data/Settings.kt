@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,7 @@ class Settings(context: Context) {
 
     val backupFolder: Flow<Uri?> = store.data.map { p -> p[FOLDER]?.let(Uri::parse) }
     val scheduleOn: Flow<Boolean> = store.data.map { it[SCHEDULE] ?: false }
+    val scheduleDays: Flow<Int> = store.data.map { it[SCHEDULE_DAYS] ?: 7 }
     val lastScheduledRun: Flow<String?> = store.data.map { it[LAST_RUN] }
 
     suspend fun folder(): Uri? = backupFolder.first()
@@ -46,11 +48,14 @@ class Settings(context: Context) {
 
     suspend fun setScheduleOn(on: Boolean) = store.edit { it[SCHEDULE] = on }
 
+    suspend fun setScheduleDays(days: Int) = store.edit { it[SCHEDULE_DAYS] = days }
+
     suspend fun setLastScheduledRun(text: String) = store.edit { it[LAST_RUN] = text }
 
     private companion object {
         val FOLDER: Preferences.Key<String> = stringPreferencesKey("backup_folder")
         val SCHEDULE: Preferences.Key<Boolean> = booleanPreferencesKey("schedule_weekly")
         val LAST_RUN: Preferences.Key<String> = stringPreferencesKey("schedule_last_run")
+        val SCHEDULE_DAYS: Preferences.Key<Int> = intPreferencesKey("schedule_days")
     }
 }

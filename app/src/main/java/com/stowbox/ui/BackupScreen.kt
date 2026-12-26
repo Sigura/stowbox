@@ -3,7 +3,9 @@ package com.stowbox.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -29,6 +31,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,8 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stowbox.backup.BackupService
 import com.stowbox.backup.BackupState
@@ -68,6 +74,7 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
     val backedUp by vm.backedUp.collectAsState()
     val selected by vm.selected.collectAsState()
     val query by vm.query.collectAsState()
+    val notBackedUpOnly by vm.notBackedUpOnly.collectAsState()
     val job by vm.job.collectAsState()
     val message by vm.message.collectAsState()
     val context = LocalContext.current
@@ -81,9 +88,16 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
         block()
     }
 
-    val shown = remember(apps, query) {
+    fun isBackedUp(app: InstalledApp) = BackupNames.manifest(app.packageName, app.versionCode) in backedUp
+    val notBackedUp = remember(apps, backedUp) { apps.orEmpty().count { !isBackedUp(it) } }
+    val selectedSize = remember(apps, selected) { apps.orEmpty().filter { it.packageName in selected }.sumOf { it.size } }
+    var largestFirst by rememberSaveable { mutableStateOf(false) }
+    val shown = remember(apps, query, notBackedUpOnly, backedUp, largestFirst) {
         val q = query.trim()
-        apps.orEmpty().filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+        apps.orEmpty().filter {
+            (q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)) &&
+                (!notBackedUpOnly || !isBackedUp(it))
+        }.let { list -> if (largestFirst) list.sortedByDescending { it.size } else list }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -93,13 +107,13 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
             val running = job?.running == true
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(enabled = !running && apps != null, onClick = { start { vm.backUp(apps.orEmpty(), changedOnly = true) } }) {
-                    Text("Back up changed only")
+                    Text(if (apps == null || folder?.accessible != true) "Back up changed only" else "Back up changed only ($notBackedUp)")
                 }
                 OutlinedButton(enabled = !running && apps != null, onClick = { start { vm.backUp(apps.orEmpty(), changedOnly = false) } }) {
                     Text("Back up all")
                 }
                 if (selected.isNotEmpty()) {
-                    OutlinedButton(enabled = !running, onClick = { start { vm.backUpSelected() } }) { Text("Back up ${selected.size} selected") }
+                    OutlinedButton(enabled = !running, onClick = { start { vm.backUpSelected() } }) { Text("Back up ${selected.size} selected, ${formatSize(selectedSize)}") }
                     TextButton(onClick = vm::clearSelection) { Text("Clear selection") }
                 } else if (shown.isNotEmpty()) {
                     TextButton(onClick = { vm.selectAll(shown.map { it.packageName }) }) { Text("Select shown") }
@@ -113,6 +127,14 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
                 placeholder = { Text("Search by name or package") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = notBackedUpOnly,
+                    onClick = { vm.setNotBackedUpOnly(!notBackedUpOnly) },
+                    label = { Text("Not backed up ($notBackedUp)") },
+                )
+                FilterChip(selected = largestFirst, onClick = { largestFirst = !largestFirst }, label = { Text("Largest first") })
+            }
         }
         val list = apps
         if (list == null) {
@@ -123,7 +145,7 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
                     AppRow(
                         app = app,
                         selected = app.packageName in selected,
-                        backedUp = BackupNames.manifest(app.packageName, app.versionCode) in backedUp,
+                        backedUp = isBackedUp(app),
                         onToggle = { vm.toggle(app.packageName) },
                         onBackUp = { start { vm.backUp(listOf(app), changedOnly = false) } },
                         canBackUp = job?.running != true,
@@ -157,7 +179,7 @@ fun NoDataBanner() {
 fun FolderRow(folder: FolderInfo?, onPick: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Backup folder", style = MaterialTheme.typography.labelMedium)
+            Text("Download and backup folder", style = MaterialTheme.typography.labelMedium)
             when {
                 folder == null -> Text("Not chosen yet", color = MaterialTheme.colorScheme.error)
                 !folder.accessible -> Text("${folder.name}: no access any more, pick it again", color = MaterialTheme.colorScheme.error)
@@ -184,7 +206,7 @@ private fun JobCard(s: BackupState, onCancel: () -> Unit, onDismiss: () -> Unit)
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                OutlinedButton(onClick = onCancel) { Text("Cancel") }
+                OutlinedButton(onClick = onCancel) { Text("Stop") }
             } else {
                 Text(s.error ?: BackupService.summary(s), style = MaterialTheme.typography.titleSmall)
                 Row {
@@ -239,11 +261,16 @@ private fun AppRow(
             )
         }
         Box {
-            TextButton(onClick = { menu = true }) { Text("⋮") }
+            TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "More for ${app.label}" }) { Text("⋮") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Back up") }, enabled = canBackUp, onClick = {
                     menu = false
                     onBackUp()
+                })
+                val context = LocalContext.current
+                DropdownMenuItem(text = { Text("App info") }, onClick = {
+                    menu = false
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${app.packageName}".toUri()))
                 })
             }
         }

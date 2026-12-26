@@ -43,6 +43,7 @@ class BackupViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     val selected: StateFlow<List<String>> = saved.getStateFlow<List<String>>(KEY_SELECTED, ArrayList())
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
+    val notBackedUpOnly: StateFlow<Boolean> = saved.getStateFlow(KEY_NOT_BACKED_UP, false)
 
     val job: StateFlow<BackupState?> = BackupJobs.state
 
@@ -102,6 +103,10 @@ class BackupViewModel(app: Application, private val saved: SavedStateHandle) : A
         saved[KEY_QUERY] = q
     }
 
+    fun setNotBackedUpOnly(on: Boolean) {
+        saved[KEY_NOT_BACKED_UP] = on
+    }
+
     fun toggle(packageName: String) {
         val cur = selected.value
         saved[KEY_SELECTED] = ArrayList(if (packageName in cur) cur - packageName else cur + packageName)
@@ -139,5 +144,6 @@ class BackupViewModel(app: Application, private val saved: SavedStateHandle) : A
     private companion object {
         const val KEY_SELECTED = "selected"
         const val KEY_QUERY = "query"
+        const val KEY_NOT_BACKED_UP = "not_backed_up_only"
     }
 }

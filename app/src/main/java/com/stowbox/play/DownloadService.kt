@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -15,11 +14,13 @@ import androidx.lifecycle.lifecycleScope
 import com.stowbox.Notifications
 import com.stowbox.R
 import com.stowbox.backup.BackupService
-import com.stowbox.core.Outcome
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Keeps the process in the foreground while [DownloadJobs] runs. */
 class DownloadService : LifecycleService() {
+    private var watching: Job? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_CANCEL) {
@@ -32,14 +33,14 @@ class DownloadService : LifecycleService() {
             notification("Starting", 0),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
-        lifecycleScope.launch {
+        // Every start delivers here; one watcher is enough, or the summary would be posted twice.
+        if (watching == null) watching = lifecycleScope.launch {
             DownloadJobs.state.collect { s ->
                 if (s == null || !s.running) {
                     if (s != null && Notifications.allowed(this@DownloadService)) {
-                        val done = s.results.count { it.outcome is Outcome.Done }
-                        val failed = s.results.count { it.outcome is Outcome.Failed }
-                        val text = s.error ?: "$done downloaded" + if (failed > 0) ", $failed failed" else ""
-                        NotificationManagerCompat.from(this@DownloadService).notify(
+                        val text = s.summary()
+                        Notifications.post(
+                            this@DownloadService,
                             Notifications.DOWNLOAD_RESULT_ID,
                             NotificationCompat.Builder(this@DownloadService, Notifications.CHANNEL_RESULTS)
                                 .setSmallIcon(R.drawable.ic_notification)
@@ -55,12 +56,11 @@ class DownloadService : LifecycleService() {
                     return@collect
                 }
                 val p = s.progress ?: return@collect
-                if (Notifications.allowed(this@DownloadService)) {
-                    NotificationManagerCompat.from(this@DownloadService).notify(
-                        Notifications.DOWNLOAD_PROGRESS_ID,
-                        notification("${p.appIndex + 1} of ${p.appCount}: ${p.label}", (p.totalFraction * 100).toInt()),
-                    )
-                }
+                Notifications.post(
+                    this@DownloadService,
+                    Notifications.DOWNLOAD_PROGRESS_ID,
+                    notification("${p.appIndex + 1} of ${p.appCount}: ${p.label}", (p.totalFraction * 100).toInt()),
+                )
             }
         }
         return START_NOT_STICKY

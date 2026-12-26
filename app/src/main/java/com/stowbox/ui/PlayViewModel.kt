@@ -2,6 +2,8 @@
 package com.stowbox.ui
 
 import android.app.Application
+import android.content.ClipData
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aurora.gplayapi.model.App
@@ -16,6 +18,7 @@ import com.stowbox.data.Settings
 import com.stowbox.install.RestoreQueue
 import com.stowbox.play.DownloadJobs
 import com.stowbox.play.DownloadState
+import com.stowbox.play.PlayError
 import com.stowbox.play.PlayRepository
 import com.stowbox.play.Profile
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +42,9 @@ data class Details(
     val canDownload: Boolean get() = app.isFree || owned == true
 }
 
+/** Whether Play serves [versionCode]: the file count and size, or Play's refusal. */
+data class VersionCheck(val versionCode: Long, val ok: Boolean, val text: String)
+
 data class UpdateRow(val update: UpdateCheck.Update, val app: App)
 
 class PlayViewModel(app: Application) : AndroidViewModel(app) {
@@ -56,8 +62,11 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _details = MutableStateFlow<Details?>(null)
     val details: StateFlow<Details?> = _details.asStateFlow()
-    private val _results = MutableStateFlow<List<App>>(emptyList())
-    val results: StateFlow<List<App>> = _results.asStateFlow()
+    /** null until a search ran. */
+    private val _results = MutableStateFlow<List<App>?>(null)
+    val results: StateFlow<List<App>?> = _results.asStateFlow()
+    private val _versionCheck = MutableStateFlow<VersionCheck?>(null)
+    val versionCheck: StateFlow<VersionCheck?> = _versionCheck.asStateFlow()
     private val _updates = MutableStateFlow<List<UpdateRow>?>(null)
     val updates: StateFlow<List<UpdateRow>?> = _updates.asStateFlow()
 
@@ -89,7 +98,8 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     /** One request at a time; its errors are shown with Play's own text. */
     private fun launchTask(what: String, block: suspend () -> Unit) {
         work?.cancel()
-        work = viewModelScope.launch {
+        lateinit var task: Job
+        task = viewModelScope.launch {
             _busy.value = what
             _error.value = null
             try {
@@ -97,9 +107,11 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: IOException) {
                 _error.value = e.message ?: e.javaClass.simpleName
             } finally {
-                _busy.value = null
+                // A replaced task can finish after its replacement started; the busy line is the replacement's.
+                if (work === task) _busy.value = null
             }
         }
+        work = task
     }
 
     fun stop() {
@@ -114,25 +126,60 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
         PlayRepository.signIn(ctx, email, token, profileId)
     }
 
+    fun signInWithGoogle(email: String, oauthToken: String, profileId: String) = launchTask("Signing in") {
+        PlayRepository.signInWithGoogle(ctx, email, oauthToken, profileId)
+    }
+
     fun signOut() {
+        work?.cancel()
         viewModelScope.launch {
             PlayRepository.signOut()
-            _details.value = null
-            _results.value = emptyList()
-            _updates.value = null
+            clearPlayData()
         }
     }
 
-    fun useProfile(id: String) = launchTask("Switching device profile") {
-        PlayRepository.useProfile(ctx, id)
-        _details.value?.let { open(it.app.packageName) }
+    private fun clearPlayData() {
+        _details.value = null
+        _results.value = null
+        _updates.value = null
+        _versionCheck.value = null
     }
 
-    fun open(packageName: String) = launchTask("Reading $packageName") {
+    fun clearResults() {
+        _results.value = null
+    }
+
+    fun clearUpdates() {
+        _updates.value = null
+    }
+
+    /** Results, updates and checks came from the old profile's Play answers, so they go; open details are read again. */
+    fun useProfile(id: String) = launchTask("Switching device profile") {
+        val open = _details.value?.app?.packageName
+        PlayRepository.useProfile(ctx, id)
+        clearPlayData()
+        open?.let { loadDetails(it) }
+    }
+
+    fun open(packageName: String) = launchTask("Reading $packageName") { loadDetails(packageName) }
+
+    private suspend fun loadDetails(packageName: String) {
+        _versionCheck.value = null
         val app = PlayRepository.details(packageName.trim())
         val installed = InstalledApps.versionCode(ctx, app.packageName)
         _details.value = Details(app, null, installed, downloadedManifest(app))
         if (!app.isFree) _details.value = _details.value?.copy(owned = PlayRepository.owns(app.packageName))
+    }
+
+    fun checkVersion(app: App, versionCode: Long) = launchTask("Asking Play for version $versionCode") {
+        _versionCheck.value = null
+        _versionCheck.value = try {
+            val files = PlayRepository.files(app.copy(versionCode = versionCode), InstalledApps.playCertificateHash(ctx, app.packageName))
+            VersionCheck(versionCode, true, "Play serves it: ${files.size} files, ${formatSize(files.sumOf { it.size })}")
+        } catch (e: PlayError) {
+            // Shown next to the field instead of the error dialog: a refusal is the expected answer for most old versions.
+            VersionCheck(versionCode, false, "Play doesn't serve it: ${e.message}")
+        }
     }
 
     fun closeDetails() {
@@ -169,6 +216,31 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
                 val folder = SafFolder(ctx, uri)
                 val files = withContext(Dispatchers.IO) { folder.list() }
                 if (!RestoreQueue.start(ctx, folder, files, manifests)) _error.value = "An install is already running"
+            } catch (e: IOException) {
+                _error.value = e.message
+            }
+        }
+    }
+
+    /** A share sheet for the APK files of [m] in the backup folder. */
+    fun share(m: BackupManifest, start: (Intent) -> Unit) {
+        viewModelScope.launch {
+            val uri = Settings(ctx).folder() ?: return@launch
+            try {
+                val files = withContext(Dispatchers.IO) { SafFolder(ctx, uri).list() }
+                val uris = m.files.mapNotNull { files[it.name]?.uri }
+                if (uris.size != m.files.size) {
+                    _error.value = "Some files of ${m.label} ${m.versionCode} are missing from the folder"
+                    return@launch
+                }
+                val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "application/vnd.android.package-archive"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                    // The read grant reaches the receiving app only through ClipData.
+                    clipData = ClipData.newRawUri(m.label, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                start(Intent.createChooser(send, "Share ${m.label} APKs"))
             } catch (e: IOException) {
                 _error.value = e.message
             }

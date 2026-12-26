@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -18,10 +17,13 @@ import com.stowbox.MainActivity
 import com.stowbox.Notifications
 import com.stowbox.R
 import com.stowbox.core.Outcome
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Keeps the process in the foreground while [BackupJobs] runs, with progress and a Cancel action. */
 class BackupService : LifecycleService() {
+    private var watching: Job? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_CANCEL) {
@@ -34,7 +36,8 @@ class BackupService : LifecycleService() {
             progressNotification(this, "Starting backup", 0, 0, ""),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
-        lifecycleScope.launch {
+        // Every start delivers here; one watcher is enough, or the summary would be posted twice.
+        if (watching == null) watching = lifecycleScope.launch {
             BackupJobs.state.collect { s ->
                 if (s == null || !s.running) {
                     if (s != null) showSummary(s)
@@ -52,7 +55,7 @@ class BackupService : LifecycleService() {
     }
 
     private fun notifyProgress(n: Notification) {
-        if (Notifications.allowed(this)) NotificationManagerCompat.from(this).notify(Notifications.BACKUP_PROGRESS_ID, n)
+        Notifications.post(this, Notifications.BACKUP_PROGRESS_ID, n)
     }
 
     private fun showSummary(s: BackupState) {
@@ -66,7 +69,7 @@ class BackupService : LifecycleService() {
             .setContentIntent(openApp(this))
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(this).notify(Notifications.BACKUP_RESULT_ID, n)
+        Notifications.post(this, Notifications.BACKUP_RESULT_ID, n)
     }
 
     companion object {

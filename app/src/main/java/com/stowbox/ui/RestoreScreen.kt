@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.stowbox.ui
 
+import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,21 +19,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,8 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.stowbox.core.BackupManifest
 import com.stowbox.core.Compatibility
 import com.stowbox.core.Mark
 import com.stowbox.data.CatalogEntry
@@ -61,6 +67,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
     val folderName by vm.folderName.collectAsState()
     val chosen by vm.chosen.collectAsState()
     val queue by vm.queue.collectAsState()
+    val query by vm.query.collectAsState()
     val context = LocalContext.current
 
     var canInstall by remember { mutableStateOf(context.packageManager.canRequestPackageInstalls()) }
@@ -69,16 +76,19 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
         onPauseOrDispose { }
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.useFolder(uri) }
-    val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    var cleanUp by rememberSaveable { mutableStateOf(false) }
+    if (cleanUp) CleanUpDialog(vm::oldVersions, onDelete = { keep -> cleanUp = false; vm.prune(keep) }, onDismiss = { cleanUp = false })
 
-    // Opens the system confirmation for the app whose turn it is, once.
     val q = queue
-    LaunchedEffect(q) {
-        val i = q?.items?.indexOfFirst { it.status is ItemStatus.NeedsConfirmation && !(it.status as ItemStatus.NeedsConfirmation).shown } ?: -1
-        if (q != null && i >= 0) {
-            RestoreQueue.markConfirmationShown(i)
-            confirm.launch((q.items[i].status as ItemStatus.NeedsConfirmation).intent)
-        }
+
+    val chosenSize = remember(catalog, chosen) {
+        val keys = chosen.toSet()
+        catalog?.packages.orEmpty().flatMap { it.versions }.map { it.manifest }
+            .filter { "${it.packageName}:${it.versionCode}" in keys }.sumOf { it.totalSize }
+    }
+    val shown = remember(catalog, query) {
+        val q = query.trim()
+        catalog?.packages.orEmpty().filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -98,7 +108,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
                         Text("Android needs your permission for Stowbox to install apps.")
                         TextButton(onClick = {
                             context.startActivity(
-                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
+                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
                             )
                         }) { Text("Allow installing apps") }
                     }
@@ -107,12 +117,26 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
             q?.let { QueueCard(it, onCancel = vm::cancel, onSkip = vm::skipCurrent, onDismiss = vm::dismissQueue) }
             val running = q?.running == true
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = chosen.isNotEmpty() && !running && canInstall, onClick = vm::install) { Text("Install ${chosen.size}") }
-                TextButton(enabled = catalog != null, onClick = vm::chooseAllInstallable) { Text("Choose all installable") }
+                Button(enabled = chosen.isNotEmpty() && !running && canInstall, onClick = vm::install) {
+                    Text(if (chosen.isEmpty()) "Install" else "Install ${chosen.size}, ${formatSize(chosenSize)}")
+                }
+                TextButton(enabled = catalog != null, onClick = { vm.chooseAllInstallable(shown) }) { Text("Choose all missing or older") }
                 if (chosen.isNotEmpty()) TextButton(onClick = vm::clearChoice) { Text("Clear") }
                 TextButton(onClick = vm::reload) { Text("Reload") }
+                if (catalog?.packages?.any { it.versions.size > 1 } == true) {
+                    TextButton(enabled = !running, onClick = { cleanUp = true }) { Text("Clean up…") }
+                }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (catalog?.packages?.isNotEmpty() == true) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = vm::setQuery,
+                    singleLine = true,
+                    placeholder = { Text("Search by name or package") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         val c = catalog
         when {
@@ -120,7 +144,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
             c == null -> Unit
             c.packages.isEmpty() && c.problems.isEmpty() -> Text("No backups in this folder", Modifier.padding(16.dp))
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(c.packages, key = { it.packageName }) { p ->
+                items(shown, key = { it.packageName }) { p ->
                     PackageRow(p, chosen) { vc -> vm.toggle(p.packageName, vc) }
                 }
                 if (c.problems.isNotEmpty()) {
@@ -190,8 +214,32 @@ private fun PackageRow(p: CatalogPackage, chosen: List<String>, onToggle: (Long)
     }
 }
 
+/** Runs [install], or first opens Android's "Install unknown apps" page for Stowbox. */
+internal fun installOrAskPermission(context: Context, install: () -> Unit) {
+    if (context.packageManager.canRequestPackageInstalls()) {
+        install()
+    } else {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+    }
+}
+
+/** Opens the system confirmation for the install whose turn it is, once, whichever tab is shown. */
 @Composable
-private fun QueueCard(q: QueueState, onCancel: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit) {
+internal fun InstallConfirmations() {
+    val queue by RestoreQueue.state.collectAsState()
+    val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val q = queue
+    LaunchedEffect(q) {
+        val i = q?.items?.indexOfFirst { it.status is ItemStatus.NeedsConfirmation && !(it.status as ItemStatus.NeedsConfirmation).shown } ?: -1
+        if (q != null && i >= 0) {
+            RestoreQueue.markConfirmationShown(i)
+            confirm.launch((q.items[i].status as ItemStatus.NeedsConfirmation).intent)
+        }
+    }
+}
+
+@Composable
+internal fun QueueCard(q: QueueState, onCancel: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit) {
     Card {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val finished = q.items.count { it.status !is ItemStatus.Waiting && it.status !is ItemStatus.Writing && it.status !is ItemStatus.Installing && it.status !is ItemStatus.NeedsConfirmation }
@@ -221,4 +269,27 @@ private fun QueueCard(q: QueueState, onCancel: () -> Unit, onSkip: () -> Unit, o
             if (q.running) OutlinedButton(onClick = onCancel) { Text("Stop") } else TextButton(onClick = onDismiss) { Text("Dismiss") }
         }
     }
+}
+
+@Composable
+private fun CleanUpDialog(oldVersions: (Int) -> List<BackupManifest>, onDelete: (Int) -> Unit, onDismiss: () -> Unit) {
+    var keep by rememberSaveable { mutableIntStateOf(2) }
+    val old = remember(keep) { oldVersions(keep) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Clean up old versions") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Keep the newest versions of each app:")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 3).forEach { n -> FilterChip(selected = keep == n, onClick = { keep = n }, label = { Text("$n") }) }
+                }
+                Text(
+                    if (old.isEmpty()) "Nothing to delete." else "Deletes ${old.size} older backups, ${formatSize(old.sumOf { it.totalSize })}. Their APKs and manifests go; this can't be undone.",
+                )
+            }
+        },
+        confirmButton = { TextButton(enabled = old.isNotEmpty(), onClick = { onDelete(keep) }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

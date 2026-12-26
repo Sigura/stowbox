@@ -87,6 +87,16 @@ class CompatibilityTest {
     }
 
     @Test
+    fun onlyMissingOrOlderAreWorthInstalling() {
+        val m = manifest(versionCode = 10)
+        assertTrue(Compatibility.check(m, phone, null).worthInstalling)
+        assertTrue(Compatibility.check(m, phone, InstalledVersion(9, listOf("aa"))).worthInstalling)
+        assertFalse(Compatibility.check(m, phone, InstalledVersion(10, listOf("aa"))).worthInstalling)
+        assertFalse(Compatibility.check(m, phone, InstalledVersion(11, listOf("aa"))).worthInstalling)
+        assertFalse(Compatibility.check(manifest(minSdk = 40), phone, null).worthInstalling)
+    }
+
+    @Test
     fun incompatibleBeatsInstalledState() {
         val c = Compatibility.check(manifest(minSdk = 40), phone, InstalledVersion(10, listOf("bb")))
         assertTrue(c.mark is Mark.Incompatible)
