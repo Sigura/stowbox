@@ -18,10 +18,13 @@ import com.stowbox.MainActivity
 import com.stowbox.Notifications
 import com.stowbox.R
 import com.stowbox.core.Outcome
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Keeps the process in the foreground while [BackupJobs] runs, with progress and a Cancel action. */
 class BackupService : LifecycleService() {
+    private var watching: Job? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_CANCEL) {
@@ -34,7 +37,8 @@ class BackupService : LifecycleService() {
             progressNotification(this, "Starting backup", 0, 0, ""),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
-        lifecycleScope.launch {
+        // Every start delivers here; one watcher is enough, or the summary would be posted twice.
+        if (watching == null) watching = lifecycleScope.launch {
             BackupJobs.state.collect { s ->
                 if (s == null || !s.running) {
                     if (s != null) showSummary(s)

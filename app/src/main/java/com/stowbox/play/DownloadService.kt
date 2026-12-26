@@ -16,10 +16,13 @@ import com.stowbox.Notifications
 import com.stowbox.R
 import com.stowbox.backup.BackupService
 import com.stowbox.core.Outcome
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Keeps the process in the foreground while [DownloadJobs] runs. */
 class DownloadService : LifecycleService() {
+    private var watching: Job? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_CANCEL) {
@@ -32,7 +35,8 @@ class DownloadService : LifecycleService() {
             notification("Starting", 0),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
-        lifecycleScope.launch {
+        // Every start delivers here; one watcher is enough, or the summary would be posted twice.
+        if (watching == null) watching = lifecycleScope.launch {
             DownloadJobs.state.collect { s ->
                 if (s == null || !s.running) {
                     if (s != null && Notifications.allowed(this@DownloadService)) {
