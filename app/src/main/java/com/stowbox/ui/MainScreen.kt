@@ -24,6 +24,7 @@ private enum class Tab(val title: String, val glyph: String) {
 @Composable
 fun MainScreen(pickFolder: Boolean = false) {
     var tab by rememberSaveable { mutableStateOf(if (pickFolder) Tab.Settings else Tab.Play) }
+    InstallConfirmations()
     Scaffold(
         bottomBar = {
             NavigationBar {

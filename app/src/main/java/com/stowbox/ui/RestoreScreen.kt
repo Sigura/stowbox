@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.stowbox.ui
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,19 +76,10 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
         onPauseOrDispose { }
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.useFolder(uri) }
-    val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     var cleanUp by rememberSaveable { mutableStateOf(false) }
     if (cleanUp) CleanUpDialog(vm::oldVersions, onDelete = { keep -> cleanUp = false; vm.prune(keep) }, onDismiss = { cleanUp = false })
 
-    // Opens the system confirmation for the app whose turn it is, once.
     val q = queue
-    LaunchedEffect(q) {
-        val i = q?.items?.indexOfFirst { it.status is ItemStatus.NeedsConfirmation && !(it.status as ItemStatus.NeedsConfirmation).shown } ?: -1
-        if (q != null && i >= 0) {
-            RestoreQueue.markConfirmationShown(i)
-            confirm.launch((q.items[i].status as ItemStatus.NeedsConfirmation).intent)
-        }
-    }
 
     val chosenSize = remember(catalog, chosen) {
         val keys = chosen.toSet()
@@ -222,8 +214,32 @@ private fun PackageRow(p: CatalogPackage, chosen: List<String>, onToggle: (Long)
     }
 }
 
+/** Runs [install], or first opens Android's "Install unknown apps" page for Stowbox. */
+internal fun installOrAskPermission(context: Context, install: () -> Unit) {
+    if (context.packageManager.canRequestPackageInstalls()) {
+        install()
+    } else {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+    }
+}
+
+/** Opens the system confirmation for the install whose turn it is, once, whichever tab is shown. */
 @Composable
-private fun QueueCard(q: QueueState, onCancel: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit) {
+internal fun InstallConfirmations() {
+    val queue by RestoreQueue.state.collectAsState()
+    val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val q = queue
+    LaunchedEffect(q) {
+        val i = q?.items?.indexOfFirst { it.status is ItemStatus.NeedsConfirmation && !(it.status as ItemStatus.NeedsConfirmation).shown } ?: -1
+        if (q != null && i >= 0) {
+            RestoreQueue.markConfirmationShown(i)
+            confirm.launch((q.items[i].status as ItemStatus.NeedsConfirmation).intent)
+        }
+    }
+}
+
+@Composable
+internal fun QueueCard(q: QueueState, onCancel: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit) {
     Card {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val finished = q.items.count { it.status !is ItemStatus.Waiting && it.status !is ItemStatus.Writing && it.status !is ItemStatus.Installing && it.status !is ItemStatus.NeedsConfirmation }

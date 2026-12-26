@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.gplayapi.model.App
 import com.stowbox.core.Outcome
 import com.stowbox.core.PlayQuery
+import com.stowbox.install.RestoreQueue
 import com.stowbox.play.DownloadState
 import com.stowbox.play.PlayRepository
 import com.stowbox.play.Profile
@@ -156,6 +157,7 @@ private fun SignedIn(vm: PlayViewModel, email: String, profiles: List<Profile>, 
     val results by vm.results.collectAsState()
     val updates by vm.updates.collectAsState()
     val download by vm.download.collectAsState()
+    val installs by RestoreQueue.state.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     val isPackage = PlayQuery.isPackageName(query)
     val native = profileId == PlayRepository.NATIVE
@@ -187,6 +189,7 @@ private fun SignedIn(vm: PlayViewModel, email: String, profiles: List<Profile>, 
             TextButton(onClick = vm::checkUpdates) { Text("Check installed apps for updates") }
         }
         download?.let { d -> item(key = "download") { DownloadCard(d, native, vm) } }
+        installs?.let { q -> item(key = "installs") { QueueCard(q, onCancel = RestoreQueue::cancel, onSkip = RestoreQueue::skipCurrent, onDismiss = RestoreQueue::clear) } }
         details?.let { d -> item(key = "details") { DetailsCard(d, native, download?.running == true, vm) } }
         updates?.let { list ->
             item(key = "updates-title") {
@@ -256,7 +259,7 @@ private fun DetailsCard(d: Details, native: Boolean, downloading: Boolean, vm: P
                 }
                 val context = LocalContext.current
                 d.downloaded?.let { m ->
-                    OutlinedButton(enabled = native, onClick = { vm.install(listOf(m)) }) { Text("Install") }
+                    OutlinedButton(enabled = native, onClick = { installOrAskPermission(context) { vm.install(listOf(m)) } }) { Text("Install") }
                     TextButton(onClick = { vm.share(m) { context.startActivity(it) } }) { Text("Share") }
                 }
                 TextButton(onClick = {
@@ -323,8 +326,9 @@ private fun DownloadCard(s: DownloadState, native: Boolean, vm: PlayViewModel) {
                 Text("${r.label} — $text", style = MaterialTheme.typography.bodySmall, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
             if (!s.running) {
+                val context = LocalContext.current
                 Row {
-                    if (s.manifests.isNotEmpty() && native) TextButton(onClick = { vm.install(s.manifests) }) { Text("Install ${s.manifests.size}") }
+                    if (s.manifests.isNotEmpty() && native) TextButton(onClick = { installOrAskPermission(context) { vm.install(s.manifests) } }) { Text("Install ${s.manifests.size}") }
                     TextButton(onClick = vm::dismissDownload) { Text("Dismiss") }
                 }
             }
