@@ -2,6 +2,8 @@
 package com.stowbox.ui
 
 import android.app.Application
+import android.content.ClipData
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aurora.gplayapi.model.App
@@ -169,6 +171,31 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
                 val folder = SafFolder(ctx, uri)
                 val files = withContext(Dispatchers.IO) { folder.list() }
                 if (!RestoreQueue.start(ctx, folder, files, manifests)) _error.value = "An install is already running"
+            } catch (e: IOException) {
+                _error.value = e.message
+            }
+        }
+    }
+
+    /** A share sheet for the APK files of [m] in the backup folder. */
+    fun share(m: BackupManifest, start: (Intent) -> Unit) {
+        viewModelScope.launch {
+            val uri = Settings(ctx).folder() ?: return@launch
+            try {
+                val files = withContext(Dispatchers.IO) { SafFolder(ctx, uri).list() }
+                val uris = m.files.mapNotNull { files[it.name]?.uri }
+                if (uris.size != m.files.size) {
+                    _error.value = "Some files of ${m.label} ${m.versionCode} are missing from the folder"
+                    return@launch
+                }
+                val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "application/vnd.android.package-archive"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                    // The read grant reaches the receiving app only through ClipData.
+                    clipData = ClipData.newRawUri(m.label, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                start(Intent.createChooser(send, "Share ${m.label} APKs"))
             } catch (e: IOException) {
                 _error.value = e.message
             }

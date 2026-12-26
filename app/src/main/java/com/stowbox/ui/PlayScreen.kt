@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -252,15 +253,35 @@ private fun DetailsCard(d: Details, native: Boolean, downloading: Boolean, vm: P
                 Button(enabled = d.canDownload && !downloading, onClick = { vm.download(listOf(app)) }) {
                     Text(if (d.downloaded != null) "Download again" else "Download")
                 }
+                val context = LocalContext.current
                 d.downloaded?.let { m ->
                     OutlinedButton(enabled = native, onClick = { vm.install(listOf(m)) }) { Text("Install") }
+                    TextButton(onClick = { vm.share(m) { context.startActivity(it) } }) { Text("Share") }
                 }
-                val context = LocalContext.current
                 TextButton(onClick = {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${app.packageName}")))
                 }) { Text("Open in Play Store") }
             }
-            if (d.downloaded != null) Text("In the backup folder; Restore lists it too.", style = MaterialTheme.typography.bodySmall)
+            d.downloaded?.let { m ->
+                Text("In the backup folder; Restore lists it too.", style = MaterialTheme.typography.bodySmall)
+                SelectionContainer {
+                    Column {
+                        m.files.forEach { f -> Text("${f.name} · ${formatSize(f.size)}\nSHA-256 ${f.sha256}", style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            var otherCode by rememberSaveable(app.packageName) { mutableStateOf("") }
+            val code = otherCode.toLongOrNull()?.takeIf { it > 0 && it != app.versionCode }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    otherCode, { otherCode = it.filter(Char::isDigit) }, singleLine = true, label = { Text("Other version code") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
+                )
+                TextButton(enabled = d.canDownload && !downloading && code != null, onClick = {
+                    code?.let { vm.download(listOf(app.copy(versionCode = it, versionName = ""))) }
+                }) { Text("Download") }
+            }
+            Text("Play serves an older version only while it still has it.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
