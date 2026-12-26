@@ -2,17 +2,20 @@
 
 Stowbox has four tabs: Play, Backup, Restore and Settings. It opens on Play.
 
-Pick a folder first (Settings, or the Backup tab). Downloads and backups both go there.
+Pick the download and backup folder first. The Play tab asks for it when none is set, and Settings and Backup can change it. Downloads and backups both go there.
 
 ## Downloading from Google Play
 
 Stowbox signs in with your Google account's email and an AAS token. It has no Google login page and can't create the token itself; get one with a separate token tool and paste it in. The session is stored encrypted on the phone, and Sign out deletes it.
 
-- Type an app name to search, or a package name such as `org.example.notes` to open it directly.
-- Download is possible only for free apps and apps this account bought. Files land in the backup folder with a manifest, so Restore can install them.
+- Type an app name to search, or a package name such as `org.example.notes` to open it directly. Free apps in the results have a Download button.
+- Download is possible only for free apps and apps this account bought. Files land in the folder with a manifest, so Restore can install them. Install works from the Play tab too.
 - Device profile picks which phone Play serves the files for: this phone (default) or a bundled profile. Install is off for files of another profile.
-- A stopped download resumes where it stopped. Every file is checked against Play's hash, and a mismatch deletes the file.
-- Check installed apps for updates lists apps that have a newer version on Play.
+- A stopped download resumes where it stopped: Retry downloads the apps that failed, were stopped or weren't reached. Every file is checked against Play's hash, and a mismatch deletes the file.
+- Other version code: Check asks Play whether it still serves that version, then Download fetches it.
+- After a download the card lists each file with its SHA-256, and Share hands the APKs to another app.
+- ⚠ For an installed app (Android 9+), downloads send its signing certificate hash, so an update of an app whose key was rotated installs.
+- Check installed apps for updates lists apps that have a newer version on Play, and Download all fetches them.
 
 Play requests are rate-limited to about one every 2 seconds. If Play answers "rate limited", wait before trying again.
 
@@ -20,7 +23,7 @@ Google can flag an account that uses an unofficial Play client. The rate limit l
 
 ## Backup
 
-1. Tap Backup folder and pick a folder. Stowbox keeps access to it, so you pick it once.
+1. Pick the folder if you haven't. Stowbox keeps access to it, so you pick it once.
 2. Use the row menu to back up one app, or select apps and tap Back up. Back up all and Back up changed only are in the top bar.
 
 Back up changed only skips an app if the same version is already in the folder with all its files at the right sizes. Its count shows how many apps it would back up. The Not backed up filter shows only those apps.
@@ -31,7 +34,7 @@ A version counts as backed up only once its `manifest_<package>_<versionCode>.js
 
 ## Restore
 
-1. Pick the folder that holds the backups. It can be the backup folder.
+1. Pick the folder that holds the backups. It can be the download and backup folder.
 2. Each app shows its newest backup. Tap it to pick an older version.
 3. Select apps and tap Install. Choose all missing or older selects the apps that aren't installed or are older on the phone.
 
@@ -54,6 +57,6 @@ Clean up… deletes old versions and keeps the newest 1, 2 or 3 of each app. It 
 
 ## Scheduled backup
 
-In Settings, turn on Scheduled backup and choose Daily, Weekly or Monthly. It runs Back up changed only for all apps into the backup folder, only while the phone charges. Settings shows the last run, its result and the next run.
+In Settings, turn on Scheduled backup and choose Daily, Weekly or Monthly. It runs Back up changed only for all apps into the folder, only while the phone charges. Settings shows the last run, its result and the next run.
 
 If Stowbox loses access to the folder, the scheduled run fails with a notification that opens the folder picker.
