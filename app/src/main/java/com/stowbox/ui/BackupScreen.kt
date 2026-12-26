@@ -29,6 +29,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,6 +69,7 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
     val backedUp by vm.backedUp.collectAsState()
     val selected by vm.selected.collectAsState()
     val query by vm.query.collectAsState()
+    val notBackedUpOnly by vm.notBackedUpOnly.collectAsState()
     val job by vm.job.collectAsState()
     val message by vm.message.collectAsState()
     val context = LocalContext.current
@@ -81,9 +83,15 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
         block()
     }
 
-    val shown = remember(apps, query) {
+    fun isBackedUp(app: InstalledApp) = BackupNames.manifest(app.packageName, app.versionCode) in backedUp
+    val notBackedUp = remember(apps, backedUp) { apps.orEmpty().count { !isBackedUp(it) } }
+    val selectedSize = remember(apps, selected) { apps.orEmpty().filter { it.packageName in selected }.sumOf { it.size } }
+    val shown = remember(apps, query, notBackedUpOnly, backedUp) {
         val q = query.trim()
-        apps.orEmpty().filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+        apps.orEmpty().filter {
+            (q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)) &&
+                (!notBackedUpOnly || !isBackedUp(it))
+        }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -93,13 +101,13 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
             val running = job?.running == true
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(enabled = !running && apps != null, onClick = { start { vm.backUp(apps.orEmpty(), changedOnly = true) } }) {
-                    Text("Back up changed only")
+                    Text(if (apps == null || folder?.accessible != true) "Back up changed only" else "Back up changed only ($notBackedUp)")
                 }
                 OutlinedButton(enabled = !running && apps != null, onClick = { start { vm.backUp(apps.orEmpty(), changedOnly = false) } }) {
                     Text("Back up all")
                 }
                 if (selected.isNotEmpty()) {
-                    OutlinedButton(enabled = !running, onClick = { start { vm.backUpSelected() } }) { Text("Back up ${selected.size} selected") }
+                    OutlinedButton(enabled = !running, onClick = { start { vm.backUpSelected() } }) { Text("Back up ${selected.size} selected, ${formatSize(selectedSize)}") }
                     TextButton(onClick = vm::clearSelection) { Text("Clear selection") }
                 } else if (shown.isNotEmpty()) {
                     TextButton(onClick = { vm.selectAll(shown.map { it.packageName }) }) { Text("Select shown") }
@@ -113,6 +121,11 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
                 placeholder = { Text("Search by name or package") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            FilterChip(
+                selected = notBackedUpOnly,
+                onClick = { vm.setNotBackedUpOnly(!notBackedUpOnly) },
+                label = { Text("Not backed up ($notBackedUp)") },
+            )
         }
         val list = apps
         if (list == null) {
@@ -123,7 +136,7 @@ fun BackupScreen(modifier: Modifier = Modifier, vm: BackupViewModel = viewModel(
                     AppRow(
                         app = app,
                         selected = app.packageName in selected,
-                        backedUp = BackupNames.manifest(app.packageName, app.versionCode) in backedUp,
+                        backedUp = isBackedUp(app),
                         onToggle = { vm.toggle(app.packageName) },
                         onBackUp = { start { vm.backUp(listOf(app), changedOnly = false) } },
                         canBackUp = job?.running != true,
