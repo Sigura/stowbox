@@ -17,6 +17,9 @@ data class InstalledVersion(val versionCode: Long, val signers: List<String>)
 data class Check(val mark: Mark, val notes: List<String>) {
     /** Android will refuse these without root, so they are not offered for install. */
     val installable: Boolean get() = mark !is Mark.Incompatible && mark !is Mark.SignedDifferently && mark !is Mark.NewerInstalled
+
+    /** Installing changes something on this phone: the app is missing or older. */
+    val worthInstalling: Boolean get() = mark is Mark.NotInstalled || mark is Mark.OlderInstalled
 }
 
 object Compatibility {

@@ -108,7 +108,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
             val running = q?.running == true
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = chosen.isNotEmpty() && !running && canInstall, onClick = vm::install) { Text("Install ${chosen.size}") }
-                TextButton(enabled = catalog != null, onClick = vm::chooseAllInstallable) { Text("Choose all installable") }
+                TextButton(enabled = catalog != null, onClick = vm::chooseAllInstallable) { Text("Choose all missing or older") }
                 if (chosen.isNotEmpty()) TextButton(onClick = vm::clearChoice) { Text("Clear") }
                 TextButton(onClick = vm::reload) { Text("Reload") }
             }

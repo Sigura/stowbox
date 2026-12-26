@@ -104,7 +104,7 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
 
     fun chooseAllInstallable() {
         val c = _catalog.value ?: return
-        saved[KEY_CHOSEN] = ArrayList(c.packages.mapNotNull { p -> p.versions.firstOrNull { it.check.installable }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
+        saved[KEY_CHOSEN] = ArrayList(c.packages.mapNotNull { p -> p.versions.firstOrNull { it.check.worthInstalling }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
     }
 
     fun clearChoice() {
