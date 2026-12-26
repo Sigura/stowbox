@@ -28,9 +28,10 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 - [~] Restore: a search box by name or package, and the size of the selection on the Install button.
 - [~] Restore: "Choose all missing or older" picks only from the apps the search shows.
 - [~] Backup: "Largest first" sort chip; "App info" in the row menu opens Android's page for the app.
+- [~] Play: "Open in Play Store" on the details card.
 - [~] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
 
-Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; an update of a key-rotated app installs.
+Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; an update of a key-rotated app installs.
 
 Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
 
