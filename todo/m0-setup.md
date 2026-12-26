@@ -5,7 +5,7 @@ Goal: an empty app that builds, a pure Kotlin module with a passing test, and th
 - [x] Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, JDK 17 (the latest stable on 2026-12-26; the cached ones were older). compileSdk 37.1 (Compose 1.13.1 requires it), targetSdk 37 (Android 17), minSdk 26.
 - [x] Modules: `:app` (Android, Compose, Material 3), `:core` (plain `kotlin("jvm")`, no Android imports, JUnit 4).
 - [x] `COPYING` (GPL-3.0 text) and an SPDX header `GPL-3.0-or-later` in each source file.
-- [w] `build-apk.sh` from media_viewer: `APP_PKG=com.stowbox`, `APK_NAME=stowbox`, the git hash becomes optional (there is no git repo), and `:core:test` runs before assembling.
+- [x] `build-apk.sh` from media_viewer: `APP_PKG=com.stowbox`, `APK_NAME=stowbox`, the git hash becomes optional (there is no git repo), and `:core:test` runs before assembling.
 - [x] `scripts/check.sh` runs, fastest first: `:core:test`, then `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `assembleDebug`.
 - [~] Crash screen, copied from media_viewer (`CrashHandler` + `CrashActivity` in the `:crash` process):
   - the uncaught exception goes to `filesDir/crash_pending.txt` with the version, Android, model, time, thread and stack trace;

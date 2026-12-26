@@ -8,7 +8,7 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 
 | # | Milestone | File | State |
 |---|---|---|---|
-| 0 | Project setup: Gradle, `:core` module, build script, crash screen, check script | [m0-setup.md](m0-setup.md) | checked; APK build pending |
+| 0 | Project setup: Gradle, `:core` module, build script, crash screen, check script | [m0-setup.md](m0-setup.md) | checked; verify on a device |
 | 1 | App list and backup of one app | [m1-list-and-backup-one.md](m1-list-and-backup-one.md) | checked; verify on a device |
 | 2 | Back up all, changed only, manifest and hashes | [m2-backup-all.md](m2-backup-all.md) | checked; verify on a device |
 | 3 | Restore with split installs and compatibility marks | [m3-restore.md](m3-restore.md) | checked; verify on a device |
