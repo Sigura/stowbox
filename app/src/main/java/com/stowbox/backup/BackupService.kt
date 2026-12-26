@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -56,7 +55,7 @@ class BackupService : LifecycleService() {
     }
 
     private fun notifyProgress(n: Notification) {
-        if (Notifications.allowed(this)) NotificationManagerCompat.from(this).notify(Notifications.BACKUP_PROGRESS_ID, n)
+        Notifications.post(this, Notifications.BACKUP_PROGRESS_ID, n)
     }
 
     private fun showSummary(s: BackupState) {
@@ -70,7 +69,7 @@ class BackupService : LifecycleService() {
             .setContentIntent(openApp(this))
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(this).notify(Notifications.BACKUP_RESULT_ID, n)
+        Notifications.post(this, Notifications.BACKUP_RESULT_ID, n)
     }
 
     companion object {

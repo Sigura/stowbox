@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -43,7 +42,8 @@ class DownloadService : LifecycleService() {
                         val done = s.results.count { it.outcome is Outcome.Done }
                         val failed = s.results.count { it.outcome is Outcome.Failed }
                         val text = s.error ?: "$done downloaded" + if (failed > 0) ", $failed failed" else ""
-                        NotificationManagerCompat.from(this@DownloadService).notify(
+                        Notifications.post(
+                            this@DownloadService,
                             Notifications.DOWNLOAD_RESULT_ID,
                             NotificationCompat.Builder(this@DownloadService, Notifications.CHANNEL_RESULTS)
                                 .setSmallIcon(R.drawable.ic_notification)
@@ -59,12 +59,11 @@ class DownloadService : LifecycleService() {
                     return@collect
                 }
                 val p = s.progress ?: return@collect
-                if (Notifications.allowed(this@DownloadService)) {
-                    NotificationManagerCompat.from(this@DownloadService).notify(
-                        Notifications.DOWNLOAD_PROGRESS_ID,
-                        notification("${p.appIndex + 1} of ${p.appCount}: ${p.label}", (p.totalFraction * 100).toInt()),
-                    )
-                }
+                Notifications.post(
+                    this@DownloadService,
+                    Notifications.DOWNLOAD_PROGRESS_ID,
+                    notification("${p.appIndex + 1} of ${p.appCount}: ${p.label}", (p.totalFraction * 100).toInt()),
+                )
             }
         }
         return START_NOT_STICKY

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -98,7 +97,7 @@ class ScheduledBackupWorker(context: Context, params: WorkerParameters) : Corout
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(applicationContext).notify(Notifications.SCHEDULE_RESULT_ID, n)
+        Notifications.post(applicationContext, Notifications.SCHEDULE_RESULT_ID, n)
     }
 
     private fun foregroundInfo(text: String, percent: Int = 0): ForegroundInfo {
