@@ -62,8 +62,9 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _details = MutableStateFlow<Details?>(null)
     val details: StateFlow<Details?> = _details.asStateFlow()
-    private val _results = MutableStateFlow<List<App>>(emptyList())
-    val results: StateFlow<List<App>> = _results.asStateFlow()
+    /** null until a search ran. */
+    private val _results = MutableStateFlow<List<App>?>(null)
+    val results: StateFlow<List<App>?> = _results.asStateFlow()
     private val _versionCheck = MutableStateFlow<VersionCheck?>(null)
     val versionCheck: StateFlow<VersionCheck?> = _versionCheck.asStateFlow()
     private val _updates = MutableStateFlow<List<UpdateRow>?>(null)
@@ -97,7 +98,8 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     /** One request at a time; its errors are shown with Play's own text. */
     private fun launchTask(what: String, block: suspend () -> Unit) {
         work?.cancel()
-        work = viewModelScope.launch {
+        lateinit var task: Job
+        task = viewModelScope.launch {
             _busy.value = what
             _error.value = null
             try {
@@ -105,9 +107,11 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: IOException) {
                 _error.value = e.message ?: e.javaClass.simpleName
             } finally {
-                _busy.value = null
+                // A replaced task can finish after its replacement started; the busy line is the replacement's.
+                if (work === task) _busy.value = null
             }
         }
+        work = task
     }
 
     fun stop() {
@@ -123,20 +127,39 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() {
+        work?.cancel()
         viewModelScope.launch {
             PlayRepository.signOut()
-            _details.value = null
-            _results.value = emptyList()
-            _updates.value = null
+            clearPlayData()
         }
     }
 
-    fun useProfile(id: String) = launchTask("Switching device profile") {
-        PlayRepository.useProfile(ctx, id)
-        _details.value?.let { open(it.app.packageName) }
+    private fun clearPlayData() {
+        _details.value = null
+        _results.value = null
+        _updates.value = null
+        _versionCheck.value = null
     }
 
-    fun open(packageName: String) = launchTask("Reading $packageName") {
+    fun clearResults() {
+        _results.value = null
+    }
+
+    fun clearUpdates() {
+        _updates.value = null
+    }
+
+    /** Results, updates and checks came from the old profile's Play answers, so they go; open details are read again. */
+    fun useProfile(id: String) = launchTask("Switching device profile") {
+        val open = _details.value?.app?.packageName
+        PlayRepository.useProfile(ctx, id)
+        clearPlayData()
+        open?.let { loadDetails(it) }
+    }
+
+    fun open(packageName: String) = launchTask("Reading $packageName") { loadDetails(packageName) }
+
+    private suspend fun loadDetails(packageName: String) {
         _versionCheck.value = null
         val app = PlayRepository.details(packageName.trim())
         val installed = InstalledApps.versionCode(ctx, app.packageName)

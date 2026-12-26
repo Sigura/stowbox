@@ -14,7 +14,6 @@ import androidx.lifecycle.lifecycleScope
 import com.stowbox.Notifications
 import com.stowbox.R
 import com.stowbox.backup.BackupService
-import com.stowbox.core.Outcome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -39,9 +38,7 @@ class DownloadService : LifecycleService() {
             DownloadJobs.state.collect { s ->
                 if (s == null || !s.running) {
                     if (s != null && Notifications.allowed(this@DownloadService)) {
-                        val done = s.results.count { it.outcome is Outcome.Done }
-                        val failed = s.results.count { it.outcome is Outcome.Failed }
-                        val text = s.error ?: "$done downloaded" + if (failed > 0) ", $failed failed" else ""
+                        val text = s.summary()
                         Notifications.post(
                             this@DownloadService,
                             Notifications.DOWNLOAD_RESULT_ID,
