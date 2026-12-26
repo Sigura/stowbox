@@ -32,10 +32,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -48,6 +51,7 @@ import com.stowbox.core.PlayQuery
 import com.stowbox.play.DownloadState
 import com.stowbox.play.PlayRepository
 import com.stowbox.play.Profile
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlayScreen(modifier: Modifier = Modifier, vm: PlayViewModel = viewModel()) {
@@ -87,6 +91,9 @@ private fun SignIn(profiles: List<Profile>, enabled: Boolean, onSignIn: (String,
     // The token stays out of saved state, which Android may write to disk.
     var token by remember { mutableStateOf("") }
     var profile by rememberSaveable { mutableStateOf(PlayRepository.NATIVE) }
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Sign in to Google Play", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -102,6 +109,15 @@ private fun SignIn(profiles: List<Profile>, enabled: Boolean, onSignIn: (String,
             value = token, onValueChange = { token = it }, singleLine = true, label = { Text("AAS token") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+            trailingIcon = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val clip = clipboard.getClipEntry()?.clipData
+                        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+                        if (!text.isNullOrEmpty()) token = text
+                    }
+                }) { Text("Paste") }
+            },
         )
         ProfilePicker(profiles, profile) { profile = it }
         Button(enabled = enabled && email.isNotBlank() && token.isNotBlank(), onClick = { onSignIn(email, token, profile) }) { Text("Sign in") }
