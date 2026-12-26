@@ -30,11 +30,12 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 - [~] Backup: "Largest first" sort chip; "App info" in the row menu opens Android's page for the app.
 - [~] Play: "Open in Play Store" on the details card.
 - [~] The app opens on the Play tab, and Play is the first tab.
-- [~] Play details: download another version by its version code, if Play still serves it. ⚠ partial: its manifest takes `minSdk` and `targetSdk` from the current version, because Play's details describe only that one.
+- [~] Play details: download another version by its version code. Check asks Play first and shows its files and size, or Play's refusal; Download is enabled after a positive answer. ⚠ partial: its manifest takes `minSdk` and `targetSdk` from the current version, because Play's details describe only that one.
+- [~] Play details: a ⚠ note when downloads send the installed app's certificate hash (API 28+, app installed). A wrong hash is accepted as the user's risk.
 - [~] Play details: Share sends the downloaded APKs through the share sheet; each file is listed with its size and SHA-256 (selectable).
 - [~] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
 
-Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; the app opens on Play; an older version code downloads (or shows Play's error); Share hands all APKs to another app (e.g. a file manager or messenger); the hashes match `sha256sum`; an update of a key-rotated app installs.
+Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; the app opens on Play; Check on an older version code shows Play's answer, and Download works after a positive one; the ⚠ certificate note shows for an installed app; Share hands all APKs to another app (e.g. a file manager or messenger); the hashes match `sha256sum`; an update of a key-rotated app installs.
 
 Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
 
