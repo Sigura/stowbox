@@ -35,16 +35,17 @@ object ScheduledBackup {
     private const val NAME = "weekly-backup"
     const val EXTRA_PICK_FOLDER = "pick_folder"
 
-    fun apply(context: Context, on: Boolean) {
+    /** [days] between runs; a changed interval replaces the planned run. */
+    fun apply(context: Context, on: Boolean, days: Int) {
         val wm = WorkManager.getInstance(context)
         if (!on) {
             wm.cancelUniqueWork(NAME)
             return
         }
-        val request = PeriodicWorkRequestBuilder<ScheduledBackupWorker>(7, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<ScheduledBackupWorker>(days.toLong(), TimeUnit.DAYS)
             .setConstraints(Constraints.Builder().setRequiresCharging(true).build())
             .build()
-        wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** When WorkManager plans the next run, or null if none is planned. */

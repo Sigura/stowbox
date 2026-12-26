@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -36,6 +37,7 @@ import com.stowbox.Notifications
 import com.stowbox.backup.ScheduledBackup
 import com.stowbox.data.Settings
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -45,12 +47,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     val scheduleOn = settings.scheduleOn.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val lastRun = settings.lastScheduledRun.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val scheduleDays = settings.scheduleDays.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 7)
     val nextRun = ScheduledBackup.nextRun(app).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun setSchedule(on: Boolean) {
         viewModelScope.launch {
             settings.setScheduleOn(on)
-            ScheduledBackup.apply(getApplication(), on)
+            ScheduledBackup.apply(getApplication(), on, settings.scheduleDays.first())
+        }
+    }
+
+    fun setScheduleDays(days: Int) {
+        viewModelScope.launch {
+            settings.setScheduleDays(days)
+            if (settings.scheduleOn.first()) ScheduledBackup.apply(getApplication(), true, days)
         }
     }
 }
@@ -63,6 +73,7 @@ fun SettingsScreen(
     backup: BackupViewModel = viewModel(),
 ) {
     val on by vm.scheduleOn.collectAsState()
+    val days by vm.scheduleDays.collectAsState()
     val last by vm.lastRun.collectAsState()
     val next by vm.nextRun.collectAsState()
     val folder by backup.folder.collectAsState()
@@ -85,9 +96,9 @@ fun SettingsScreen(
         HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Weekly backup", style = MaterialTheme.typography.titleMedium)
+                Text("Scheduled backup", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Backs up changed apps into the backup folder once a week, only while charging.",
+                    "Backs up changed apps into the backup folder ${INTERVALS.firstOrNull { it.first == days }?.second?.lowercase() ?: "every $days days"}, only while charging.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -99,6 +110,11 @@ fun SettingsScreen(
             })
         }
         if (on) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                INTERVALS.forEach { (d, name) ->
+                    FilterChip(selected = days == d, onClick = { vm.setScheduleDays(d) }, label = { Text(name) })
+                }
+            }
             Text(
                 "Next run: " + (next?.let { DateFormat.getDateTimeInstance().format(Date(it)) + " or later, when charging" } ?: "not planned"),
                 style = MaterialTheme.typography.bodySmall,
@@ -110,3 +126,5 @@ fun SettingsScreen(
         Text("App data is never backed up, only APK files. No root.", style = MaterialTheme.typography.bodySmall)
     }
 }
+
+private val INTERVALS = listOf(1 to "Daily", 7 to "Weekly", 30 to "Monthly")
