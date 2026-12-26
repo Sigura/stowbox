@@ -1,9 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Aurora OSS (GoogleLoginPage is adapted from Aurora Store's GoogleLoginScreen.kt)
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.stowbox.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
+import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,10 +66,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.gplayapi.model.App
 import com.stowbox.Notifications
+import com.stowbox.core.GoogleLogin
 import com.stowbox.core.Outcome
 import com.stowbox.core.PlayQuery
 import com.stowbox.install.RestoreQueue
@@ -95,7 +107,7 @@ fun PlayScreen(modifier: Modifier = Modifier, vm: PlayViewModel = viewModel(), b
             }
         }
         if (email == null) {
-            SignIn(profiles, onSignIn = vm::signIn, enabled = busy == null)
+            SignIn(profiles, onSignIn = vm::signIn, onGoogleLogin = vm::signInWithGoogle, enabled = busy == null)
         } else {
             SignedIn(vm, email!!, profiles, profileId)
         }
@@ -111,19 +123,38 @@ fun PlayScreen(modifier: Modifier = Modifier, vm: PlayViewModel = viewModel(), b
 }
 
 @Composable
-private fun SignIn(profiles: List<Profile>, enabled: Boolean, onSignIn: (String, String, String) -> Unit) {
+private fun SignIn(
+    profiles: List<Profile>,
+    enabled: Boolean,
+    onSignIn: (String, String, String) -> Unit,
+    onGoogleLogin: (String, String, String) -> Unit,
+) {
+    var webLogin by rememberSaveable { mutableStateOf(false) }
+    var profile by rememberSaveable { mutableStateOf(PlayRepository.NATIVE) }
+    if (webLogin) {
+        GoogleLoginPage(
+            onToken = { email, oauthToken -> webLogin = false; onGoogleLogin(email, oauthToken, profile) },
+            onClose = { webLogin = false },
+        )
+        return
+    }
     var email by rememberSaveable { mutableStateOf("") }
     // The token stays out of saved state, which Android may write to disk.
     var token by remember { mutableStateOf("") }
-    var profile by rememberSaveable { mutableStateOf(PlayRepository.NATIVE) }
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Sign in to Google Play", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Paste your account's email and an AAS token. gplayapi signs in only this way; get the token with " +
-                "whyorean's Authenticator or AASTokenGrabber. It is stored encrypted with a key in the Android Keystore.",
+            "Log in on Google's page; Stowbox keeps only the token it gets back, encrypted with a key in the Android Keystore.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        ProfilePicker(profiles, profile) { profile = it }
+        Button(enabled = enabled, onClick = { webLogin = true }) { Text("Sign in with Google") }
+        HorizontalDivider()
+        Text(
+            "Or paste your account's email and an AAS token from a token tool such as whyorean's Authenticator or AASTokenGrabber.",
             style = MaterialTheme.typography.bodySmall,
         )
         OutlinedTextField(
@@ -144,7 +175,6 @@ private fun SignIn(profiles: List<Profile>, enabled: Boolean, onSignIn: (String,
                 }) { Text("Paste") }
             },
         )
-        ProfilePicker(profiles, profile) { profile = it }
         Button(enabled = enabled && email.isNotBlank() && token.isNotBlank(), onClick = { onSignIn(email, token, profile) }) { Text("Sign in") }
         Text(
             "Google may flag accounts that use unofficial clients. Requests are spaced out to lower that risk; it is not zero.",
@@ -153,6 +183,99 @@ private fun SignIn(profiles: List<Profile>, enabled: Boolean, onSignIn: (String,
         )
     }
 }
+
+/** Google's sign-in page; once it sets the `oauth_token` cookie, that and the page's email go to [onToken]. */
+@Composable
+private fun GoogleLoginPage(onToken: (email: String, oauthToken: String) -> Unit, onClose: () -> Unit) {
+    val currentOnToken by rememberUpdatedState(onToken)
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    BackHandler { if (canGoBack) webView?.goBack() else onClose() }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Google sign-in", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (failed) TextButton(onClick = { failed = false; webView?.reload() }) { Text("Retry") }
+            TextButton(onClick = onClose) { Text("Cancel") }
+        }
+        if (failed) {
+            Text(
+                "Google's page didn't load. Check the connection and retry.",
+                Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                var tokenTaken = false
+                WebView(context).apply {
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            if (!request.isForMainFrame) return false
+                            return when (GoogleLogin.navigation(request.url.toString())) {
+                                GoogleLogin.Navigation.STAY -> false
+                                GoogleLogin.Navigation.BROWSER -> {
+                                    try {
+                                        view.context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                                    } catch (_: ActivityNotFoundException) {
+                                        failed = true
+                                    }
+                                    true
+                                }
+                                GoogleLogin.Navigation.BLOCK -> true
+                            }
+                        }
+
+                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                            canGoBack = view.canGoBack()
+                        }
+
+                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                            if (request.isForMainFrame) failed = true
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String) {
+                            // Only Google's pages: any other site can set a cookie of that name.
+                            if (tokenTaken || !GoogleLogin.isGoogleUrl(url)) return
+                            val oauthToken = CookieManager.getInstance().getCookie(url)?.let(GoogleLogin::oauthToken) ?: return
+                            tokenTaken = true
+                            view.evaluateJavascript(PROFILE_EMAIL_JS) { result -> currentOnToken(GoogleLogin.pageEmail(result), oauthToken) }
+                        }
+                    }
+                    settings.apply {
+                        allowContentAccess = false
+                        allowFileAccess = false
+                        domStorageEnabled = true
+                        javaScriptEnabled = true
+                        cacheMode = WebSettings.LOAD_DEFAULT
+                        safeBrowsingEnabled = true
+                    }
+                    loadUrl(GoogleLogin.SETUP_URL)
+                }.also { webView = it }
+            },
+            onRelease = { view ->
+                webView = null
+                view.stopLoading()
+                // The Google session's cookies, storage and cache aren't needed once the token is taken.
+                view.clearCache(true)
+                view.clearFormData()
+                view.clearHistory()
+                CookieManager.getInstance().apply {
+                    removeAllCookies(null)
+                    flush()
+                }
+                WebStorage.getInstance().deleteAllData()
+                view.destroy()
+            },
+        )
+    }
+}
+
+// The signed-in page shows the account as <div data-profile-identifier data-email="…">.
+private const val PROFILE_EMAIL_JS =
+    "(function(){var e=document.querySelector('[data-profile-identifier][data-email]');return e?e.getAttribute('data-email'):null;})();"
 
 @Composable
 private fun ProfilePicker(profiles: List<Profile>, selected: String, onPick: (String) -> Unit) {
@@ -193,7 +316,7 @@ private fun SignedIn(vm: PlayViewModel, email: String, profiles: List<Profile>, 
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text("Sign out?") },
-            text = { Text("The stored session is deleted. Signing in again needs the AAS token.") },
+            text = { Text("The stored session is deleted. Signing in again needs the Google login or an AAS token.") },
             confirmButton = { TextButton(onClick = { confirmSignOut = false; vm.signOut() }) { Text("Sign out") } },
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
         )

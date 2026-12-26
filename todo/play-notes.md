@@ -26,6 +26,7 @@ Token storage: an AES-GCM key in the **Android Keystore** encrypts the serialise
 ## Decisions
 
 - Sign-in by pasting email + AAS token: approved 2026-12-26.
+- Google web login as Aurora Store does it (WebView on `EmbeddedSetup`, the `oauth_token` cookie exchanged for an AAS token at `android.clients.google.com/auth`, code adapted from Aurora's GoogleLoginScreen.kt and AC2DMTask.kt): approved 2026-12-26, with pasting kept as a backup. This reverses the earlier "no protocol of our own" choice for this one request. Logging in through the phone's own account (AccountManager) needs microG, so it is left out.
 - One app together with the backup part: decided 2026-12-26.
 
 Google can flag an account that uses an unofficial client. The rate limit lowers that risk but doesn't remove it.

@@ -6,7 +6,7 @@ Pick the download and backup folder first. The Play tab asks for it when none is
 
 ## Downloading from Google Play
 
-Stowbox signs in with your Google account's email and an AAS token. It has no Google login page and can't create the token itself; get one with a separate token tool and paste it in. The session is stored encrypted on the phone, and Sign out deletes it.
+Tap Sign in with Google and log in on Google's page, which opens inside Stowbox. Stowbox swaps the login for a long-lived AAS token, keeps only that token and clears the page's cookies. Nothing on the phone changes: no microG or root needed. If the page doesn't work, paste your email and an AAS token from a token tool instead. The session is stored encrypted on the phone, and Sign out deletes it.
 
 - Type an app name to search, or a package name such as `org.example.notes` to open it directly. Free apps in the results have a Download button.
 - Download is possible only for free apps and apps this account bought. Files land in the folder with a manifest, so Restore can install them. Install works from the Play tab too.

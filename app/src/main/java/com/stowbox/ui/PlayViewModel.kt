@@ -126,6 +126,10 @@ class PlayViewModel(app: Application) : AndroidViewModel(app) {
         PlayRepository.signIn(ctx, email, token, profileId)
     }
 
+    fun signInWithGoogle(email: String, oauthToken: String, profileId: String) = launchTask("Signing in") {
+        PlayRepository.signInWithGoogle(ctx, email, oauthToken, profileId)
+    }
+
     fun signOut() {
         work?.cancel()
         viewModelScope.launch {

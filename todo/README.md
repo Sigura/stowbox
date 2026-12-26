@@ -27,6 +27,7 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 - [~] Play: update downloads send the installed app's certificate hash, so a key-rotated app's update installs (see M7).
 - [~] Restore: a search box by name or package, and the size of the selection on the Install button.
 - [~] Restore: "Choose all missing or older" picks only from the apps the search shows.
+- [~] Play: "Sign in with Google" opens Google's login page in the app and swaps its `oauth_token` cookie for an AAS token (`GoogleLogin`, tested in `:core`); pasting a token stays below it.
 - [~] Backup: "Largest first" sort chip; "App info" in the row menu opens Android's page for the app.
 - [~] Play: "Open in Play Store" on the details card.
 - [~] The app opens on the Play tab, and Play is the first tab.
@@ -41,7 +42,7 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 - [~] Tabs keep their state when switching; screen-reader labels for ✕, ⋮ and the tab icons; "Download and backup folder"; every running job stops with "Stop".
 - [~] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
 
-Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; the app opens on Play; Check on an older version code shows Play's answer, and Download works after a positive one; the ⚠ certificate note shows for an installed app; Share hands all APKs to another app (e.g. a file manager or messenger); the hashes match `sha256sum`; Install from Play opens the confirmation without switching tabs; Retry resumes a stopped download; the details card scrolls into view; fields keep their text after switching tabs; TalkBack reads ✕ and ⋮; an update of a key-rotated app installs.
+Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; Choose all with a search picks only the shown apps; Largest first sorts by size; App info opens the app's settings page; Open in Play Store opens the app's page; the app opens on Play; Check on an older version code shows Play's answer, and Download works after a positive one; the ⚠ certificate note shows for an installed app; Share hands all APKs to another app (e.g. a file manager or messenger); the hashes match `sha256sum`; Install from Play opens the confirmation without switching tabs; Retry resumes a stopped download; the details card scrolls into view; fields keep their text after switching tabs; TalkBack reads ✕ and ⋮; an update of a key-rotated app installs; Sign in with Google logs in and lists the account, a help link on the page opens in the browser, Back steps back through the page, and after sign-in the login isn't remembered (Sign out, then Sign in with Google asks for the password again).
 
 Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
 
@@ -55,5 +56,5 @@ Device testing waits until the end, as you asked. What only a phone can show is 
   - gplayapi 4.0.1, OkHttp 5.5.1 (updated from 5.3.2 on 2026-12-26, with WorkManager 2.12.0 and kotlinx-serialization 1.13.0);
   - AndroidX: WorkManager, DataStore, activity-compose, lifecycle, core-ktx.
 - App id `com.stowbox`, name "Stowbox".
-- Play sign-in: email + AAS token pasted in.
+- Play sign-in: Google's login page in a WebView, as Aurora Store does it; pasting email + AAS token stays as a backup.
 - One app, not two.

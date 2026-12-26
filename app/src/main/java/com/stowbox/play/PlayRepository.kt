@@ -15,6 +15,7 @@ import com.aurora.gplayapi.session.PlaySessions
 import com.aurora.gplayapi.session.SessionFactory
 import com.aurora.gplayapi.session.TokenType
 import com.stowbox.core.DeviceInfo
+import com.stowbox.core.GoogleLogin
 import com.stowbox.core.RateLimiter
 import com.stowbox.core.RemoteFile
 import com.stowbox.crash.CrashHandler
@@ -25,7 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -48,7 +51,7 @@ fun playError(e: PlayException) = PlayError(e.toString(), e)
 
 /**
  * The one Play client of the process. Every Play request goes through [limiter]. Sessions are
- * per profile, minted from the AAS token the user pasted, and stored by [SessionStore] only.
+ * per profile, minted from the AAS token (pasted, or from Google's web login), and stored by [SessionStore] only.
  */
 object PlayRepository {
     const val NATIVE = "native"
@@ -116,6 +119,25 @@ object PlayRepository {
             _email.value = session.email
             _profileId.value = profile.id
         }
+    }
+
+    /** Exchanges the web login's `oauth_token` cookie for an AAS token, then signs in with it. */
+    suspend fun signInWithGoogle(context: Context, email: String, oauthToken: String, profileId: String) {
+        val reply = withContext(Dispatchers.IO) {
+            val form = FormBody.Builder().apply {
+                GoogleLogin.tokenRequest(email, oauthToken, Locale.getDefault()).forEach { (k, v) -> add(k, v) }
+            }.build()
+            val request = Request.Builder().url(GoogleLogin.TOKEN_URL)
+                .header("app", "com.google.android.gms")
+                .header("User-Agent", "")
+                .post(form)
+                .build()
+            http.newCall(request).execute().use { GoogleLogin.parseResponse(it.body.string()) }
+        }
+        val aas = reply["Token"] ?: throw PlayError("Google gave no AAS token: ${reply["Error"] ?: "no reason given"}")
+        val account = reply["Email"]?.takeIf { it.isNotBlank() } ?: email.takeIf { it.isNotBlank() }
+            ?: throw PlayError("Google's page didn't show the account's email; paste the token instead")
+        signIn(context, account, aas, profileId)
     }
 
     /** Switches profile; a profile without a session gets one from the stored AAS token. */
