@@ -17,6 +17,7 @@ import com.stowbox.core.ManifestJson
 import com.stowbox.core.PartStore
 import com.stowbox.core.Transport
 import com.stowbox.core.TransportResponse
+import com.stowbox.data.InstalledApps
 import com.stowbox.data.SafEntry
 import com.stowbox.data.SafFolder
 import com.stowbox.data.Settings
@@ -160,7 +161,7 @@ object DownloadJobs {
                 OkTransport, store,
                 resolve = { req ->
                     val app = byPkg.getValue(req.packageName)
-                    DownloadPlan.plan(app.packageName, app.versionCode, PlayRepository.files(app))
+                    DownloadPlan.plan(app.packageName, app.versionCode, PlayRepository.files(app, InstalledApps.playCertificateHash(context, app.packageName)))
                 },
                 finish = { req, files ->
                     val app = byPkg.getValue(req.packageName)

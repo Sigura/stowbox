@@ -62,4 +62,10 @@ class PlayLogicTest {
         assertFalse(PlayQuery.isPackageName("v1.2"))
         assertFalse(PlayQuery.isPackageName("org..example"))
     }
+
+    @Test
+    fun certificateHashIsUrlSafeSha1WithoutPadding() {
+        // SHA-1("abc") = a9993e364706816aba3e25717850c26c9cd0d89d
+        assertEquals("qZk-NkcGgWq6PiVxeFDCbJzQ2J0", PlayCertificate.hash("abc".toByteArray()))
+    }
 }

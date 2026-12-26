@@ -176,8 +176,8 @@ object PlayRepository {
     }
 
     /** Base and splits for the current profile; download cookies are kept for the transport. */
-    suspend fun files(app: App): List<RemoteFile> {
-        val delivery = call { client.delivery.resolveDelivery(app.packageName, app.versionCode, app.offerType) }
+    suspend fun files(app: App, certificateHash: String? = null): List<RemoteFile> {
+        val delivery = call { client.delivery.resolveDelivery(app.packageName, app.versionCode, app.offerType, certificateHash = certificateHash) }
         val cookie = delivery.downloadAuthCookies.joinToString("; ") { "${it.name}=${it.value}" }
         return delivery.files.filter { it.type == AppFile.Type.BASE || it.type == AppFile.Type.SPLIT }.map { f ->
             if (cookie.isNotEmpty()) cookies[f.url] = cookie

@@ -10,6 +10,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import com.stowbox.core.ApkFacts
 import com.stowbox.core.DeviceInfo
 import com.stowbox.core.Hex
+import com.stowbox.core.PlayCertificate
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -87,6 +88,17 @@ object InstalledApps {
             .sorted()
     } catch (e: PackageManager.NameNotFoundException) {
         emptyList()
+    }
+
+    /**
+     * Play's certificate hash of the installed package's current signer, or null if it isn't installed or
+     * the API is below 28. Play needs it to serve a key-rotated app an update that installs over this one.
+     */
+    fun playCertificateHash(context: Context, packageName: String): String? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        val info = packageInfo(context.packageManager, packageName, PackageManager.GET_SIGNING_CERTIFICATES)?.signingInfo ?: return null
+        val signer = if (info.hasMultipleSigners()) info.apkContentsSigners.lastOrNull() else info.signingCertificateHistory.lastOrNull()
+        return signer?.let { PlayCertificate.hash(it.toByteArray()) }
     }
 
     fun sdkRange(context: Context, packageName: String): Pair<Int, Int> {
