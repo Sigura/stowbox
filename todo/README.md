@@ -17,6 +17,17 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 | 6 | Play: download with splits, hashes and resume | [m6-play-download.md](m6-play-download.md) | code written |
 | 7 | Play: search, install, update check | [m7-play-search-install-updates.md](m7-play-search-install-updates.md) | code written |
 
+## Quick wins (branch `claude/quick-wins`, 2026-12-26)
+
+- [w] Restore: "Choose all missing or older" skips apps whose same or a newer version is installed (`Check.worthInstalling`, tested in `:core`).
+- [w] Restore: "Clean up…" keeps the newest 1, 2 or 3 versions of each app and deletes the rest, manifest first (`Prune`, tested in `:core`).
+- [w] Backup: "Not backed up" filter chip, the count on "Back up changed only", the size of the selection.
+- [w] Play: one field for app name or package name (`PlayQuery.isPackageName`, tested in `:core`); Back closes the details card; the keyboard key opens or searches; Paste button for the token.
+- [w] Schedule: daily, weekly or monthly (see M4).
+- [w] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
+
+Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field.
+
 Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
 
 - Manifest format: [../docs/MANIFEST.md](../docs/MANIFEST.md)
