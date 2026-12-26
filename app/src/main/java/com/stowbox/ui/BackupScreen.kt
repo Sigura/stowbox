@@ -51,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -177,7 +179,7 @@ fun NoDataBanner() {
 fun FolderRow(folder: FolderInfo?, onPick: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Backup folder", style = MaterialTheme.typography.labelMedium)
+            Text("Download and backup folder", style = MaterialTheme.typography.labelMedium)
             when {
                 folder == null -> Text("Not chosen yet", color = MaterialTheme.colorScheme.error)
                 !folder.accessible -> Text("${folder.name}: no access any more, pick it again", color = MaterialTheme.colorScheme.error)
@@ -204,7 +206,7 @@ private fun JobCard(s: BackupState, onCancel: () -> Unit, onDismiss: () -> Unit)
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                OutlinedButton(onClick = onCancel) { Text("Cancel") }
+                OutlinedButton(onClick = onCancel) { Text("Stop") }
             } else {
                 Text(s.error ?: BackupService.summary(s), style = MaterialTheme.typography.titleSmall)
                 Row {
@@ -259,7 +261,7 @@ private fun AppRow(
             )
         }
         Box {
-            TextButton(onClick = { menu = true }) { Text("⋮") }
+            TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "More for ${app.label}" }) { Text("⋮") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Back up") }, enabled = canBackUp, onClick = {
                     menu = false

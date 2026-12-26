@@ -10,8 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.sp
 
 private enum class Tab(val title: String, val glyph: String) {
@@ -25,6 +27,7 @@ private enum class Tab(val title: String, val glyph: String) {
 fun MainScreen(pickFolder: Boolean = false) {
     var tab by rememberSaveable { mutableStateOf(if (pickFolder) Tab.Settings else Tab.Play) }
     InstallConfirmations()
+    val saved = rememberSaveableStateHolder()
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -32,7 +35,8 @@ fun MainScreen(pickFolder: Boolean = false) {
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
-                        icon = { Text(t.glyph, fontSize = 20.sp) },
+                        // The label names the tab; the glyph would be read out as a symbol.
+                        icon = { Text(t.glyph, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics { }) },
                         label = { Text(t.title) },
                     )
                 }
@@ -40,11 +44,14 @@ fun MainScreen(pickFolder: Boolean = false) {
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
-        when (tab) {
-            Tab.Backup -> BackupScreen(modifier)
-            Tab.Restore -> RestoreScreen(modifier)
-            Tab.Play -> PlayScreen(modifier)
-            Tab.Settings -> SettingsScreen(modifier, pickOnStart = pickFolder)
+        // Keeps each tab's fields and choices while another tab is shown.
+        saved.SaveableStateProvider(tab.name) {
+            when (tab) {
+                Tab.Backup -> BackupScreen(modifier)
+                Tab.Restore -> RestoreScreen(modifier)
+                Tab.Play -> PlayScreen(modifier)
+                Tab.Settings -> SettingsScreen(modifier, pickOnStart = pickFolder)
+            }
         }
     }
 }
