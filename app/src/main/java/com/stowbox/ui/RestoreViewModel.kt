@@ -40,6 +40,7 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
 
     /** "package:versionCode" of each chosen backup. */
     val chosen: StateFlow<List<String>> = saved.getStateFlow<List<String>>(KEY_CHOSEN, ArrayList())
+    val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
     private val otherFolder: Uri? get() = saved.get<String>(KEY_FOLDER)?.let(Uri::parse)
 
     val queue: StateFlow<QueueState?> = RestoreQueue.state
@@ -109,6 +110,10 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
         saved[KEY_CHOSEN] = ArrayList(c.packages.mapNotNull { p -> p.versions.firstOrNull { it.check.worthInstalling }?.let { "${p.packageName}:${it.manifest.versionCode}" } })
     }
 
+    fun setQuery(q: String) {
+        saved[KEY_QUERY] = q
+    }
+
     fun clearChoice() {
         saved[KEY_CHOSEN] = ArrayList<String>()
     }
@@ -159,5 +164,6 @@ class RestoreViewModel(app: Application, private val saved: SavedStateHandle) : 
     private companion object {
         const val KEY_CHOSEN = "chosen"
         const val KEY_FOLDER = "other_folder"
+        const val KEY_QUERY = "query"
     }
 }

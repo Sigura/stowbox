@@ -30,6 +30,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +66,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
     val folderName by vm.folderName.collectAsState()
     val chosen by vm.chosen.collectAsState()
     val queue by vm.queue.collectAsState()
+    val query by vm.query.collectAsState()
     val context = LocalContext.current
 
     var canInstall by remember { mutableStateOf(context.packageManager.canRequestPackageInstalls()) }
@@ -85,6 +87,16 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
             RestoreQueue.markConfirmationShown(i)
             confirm.launch((q.items[i].status as ItemStatus.NeedsConfirmation).intent)
         }
+    }
+
+    val chosenSize = remember(catalog, chosen) {
+        val keys = chosen.toSet()
+        catalog?.packages.orEmpty().flatMap { it.versions }.map { it.manifest }
+            .filter { "${it.packageName}:${it.versionCode}" in keys }.sumOf { it.totalSize }
+    }
+    val shown = remember(catalog, query) {
+        val q = query.trim()
+        catalog?.packages.orEmpty().filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -113,7 +125,9 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
             q?.let { QueueCard(it, onCancel = vm::cancel, onSkip = vm::skipCurrent, onDismiss = vm::dismissQueue) }
             val running = q?.running == true
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = chosen.isNotEmpty() && !running && canInstall, onClick = vm::install) { Text("Install ${chosen.size}") }
+                Button(enabled = chosen.isNotEmpty() && !running && canInstall, onClick = vm::install) {
+                    Text(if (chosen.isEmpty()) "Install" else "Install ${chosen.size}, ${formatSize(chosenSize)}")
+                }
                 TextButton(enabled = catalog != null, onClick = vm::chooseAllInstallable) { Text("Choose all missing or older") }
                 if (chosen.isNotEmpty()) TextButton(onClick = vm::clearChoice) { Text("Clear") }
                 TextButton(onClick = vm::reload) { Text("Reload") }
@@ -122,6 +136,15 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (catalog?.packages?.isNotEmpty() == true) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = vm::setQuery,
+                    singleLine = true,
+                    placeholder = { Text("Search by name or package") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         val c = catalog
         when {
@@ -129,7 +152,7 @@ fun RestoreScreen(modifier: Modifier = Modifier, vm: RestoreViewModel = viewMode
             c == null -> Unit
             c.packages.isEmpty() && c.problems.isEmpty() -> Text("No backups in this folder", Modifier.padding(16.dp))
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(c.packages, key = { it.packageName }) { p ->
+                items(shown, key = { it.packageName }) { p ->
                     PackageRow(p, chosen) { vc -> vm.toggle(p.packageName, vc) }
                 }
                 if (c.problems.isNotEmpty()) {

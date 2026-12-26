@@ -25,9 +25,10 @@ Legend: `[ ]` open · `[w]` code written, not compiled yet · `[x]` done and che
 - [~] Play: one field for app name or package name (`PlayQuery.isPackageName`, tested in `:core`); Back closes the details card; the keyboard key opens or searches; Paste button for the token.
 - [~] Schedule: daily, weekly or monthly (see M4).
 - [~] Play: update downloads send the installed app's certificate hash, so a key-rotated app's update installs (see M7).
+- [~] Restore: a search box by name or package, and the size of the selection on the Install button.
 - [~] Backup and download services watch the job state once, so a second start doesn't post the summary twice.
 
-Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; an update of a key-rotated app installs.
+Verify on a device: Clean up on a folder with 3+ versions of one app, then Restore lists only the kept ones; Back on the Play tab with details open; Paste fills the token field; Restore search filters the list and Install shows the selection size; an update of a key-rotated app installs.
 
 Device testing waits until the end, as you asked. What only a phone can show is listed under **Verify on a device** in each file.
 
